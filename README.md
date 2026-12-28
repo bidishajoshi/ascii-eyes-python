@@ -23,7 +23,21 @@ pip install opencv-python numpy pillow imageio-ffmpeg
 ## Setup
 
 1. Put your own input video in the same folder as the scripts and name it **`eyes.mp4`** (or `video_1.mp4`, or change `VIDEO_PATH` near the top of either script).
+   - Or generate **`eyes.png`** and an animated **`eyes.mp4`** directly from a portrait photo:
+     ```bash
+     py photo_to_eyes.py path/to/photo.jpg --left-eye 316.5 385.0 --right-eye 348.5 368.0
+     ```
 2. Run either script from that folder.
+
+## Modules & Tests
+
+- **`ascii_utils.py`** — Shared font loader, vertical black-bar detection, and contrast-normalized frame loader used by both scripts.
+- **`photo_to_eyes.py`** — Crops, levels, enhances, and animates natural blinking + subtle breathing motion from a still portrait photo into `eyes.png` and `eyes.mp4`.
+
+Run the unit tests:
+```bash
+py -m unittest discover -s tests -v
+```
 
 ## Usage
 

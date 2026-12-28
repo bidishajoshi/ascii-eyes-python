@@ -1,7 +1,6 @@
 import os
 import random
 import subprocess
-import sys
 import time
 
 try:
@@ -12,7 +11,9 @@ except ImportError:
 import cv2
 import imageio_ffmpeg
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+
+from ascii_utils import detect_vertical_crop, load_mono_font, load_video_frames
 
 # --- Configuration ---
 VIDEO_PATH = "eyes.mp4" if os.path.exists("eyes.mp4") else "video_1.mp4"
@@ -36,22 +37,6 @@ WIN_POS_X = 320
 WIN_POS_Y = 90
 
 
-def load_mono_font(size):
-    candidates = [
-        r"C:\Windows\Fonts\consolab.ttf",
-        r"C:\Windows\Fonts\consola.ttf",
-        r"C:\Windows\Fonts\courbd.ttf",
-        r"C:\Windows\Fonts\cour.ttf",
-        "/System/Library/Fonts/Menlo.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
-
-
 def build_glyph_bank(font):
     """Pre-renders each ASCII character as a BGR pixel tile."""
     bank = []
@@ -62,89 +47,6 @@ def build_glyph_bank(font):
         arr_bgr = cv2.cvtColor(np.array(tile, dtype=np.uint8), cv2.COLOR_RGB2BGR)
         bank.append(arr_bgr)
     return np.stack(bank, axis=0)
-
-
-def detect_vertical_crop(path):
-    """Detects top and bottom black bars and returns active row bounds."""
-    cap = cv2.VideoCapture(path)
-    if not cap.isOpened():
-        print(f"Error: Could not open video '{path}'. Put your video in this folder as 'eyes.mp4'.")
-        sys.exit(1)
-
-    row_max = None
-    idx = 0
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        if idx % 15 == 0:
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            row_mean = gray.mean(axis=1)
-            row_max = row_mean if row_max is None else np.maximum(row_max, row_mean)
-        idx += 1
-    cap.release()
-
-    if row_max is None:
-        print("Error: No frames found in video.")
-        sys.exit(1)
-
-    active = np.where(row_max > 15)[0]
-    if len(active) < 50:
-        return 0, len(row_max)
-    return int(active[0]), int(active[-1]) + 1
-
-
-def load_video_frames(path, cols, crop_bounds):
-    """Loads video frames and maps grayscale intensity to ASCII indices."""
-    cap = cv2.VideoCapture(path)
-    if not cap.isOpened():
-        print(f"Error: Could not open video '{path}'. Put your video in this folder as 'eyes.mp4'.")
-        sys.exit(1)
-
-    src_fps = cap.get(cv2.CAP_PROP_FPS)
-    if not src_fps or src_fps <= 0:
-        src_fps = 30.0
-
-    y1, y2 = crop_bounds
-    raw_frames = []
-    rows = None
-
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        if AUTO_CROP_BARS:
-            gray = gray[y1:y2, :]
-
-        if rows is None:
-            h, w = gray.shape
-            aspect_ratio = h / w
-            rows = max(1, int(aspect_ratio * cols * (CELL_W / CELL_H)))
-
-        small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA)
-        raw_frames.append(small.astype(np.float32))
-
-    cap.release()
-
-    if not raw_frames:
-        print("Error: No valid frames found in video.")
-        sys.exit(1)
-
-    # Fixed global contrast across the whole video to avoid flickering
-    stack = np.stack(raw_frames, axis=0)
-    lo, hi = np.percentile(stack, 5), np.percentile(stack, 95)
-    if hi - lo < 1e-5:
-        hi = lo + 1.0
-
-    num_chars = len(ASCII_CHARS) - 1
-    ascii_frames = []
-    for frame in raw_frames:
-        normalized = np.clip((frame - lo) / (hi - lo), 0.0, 1.0)
-        ascii_frames.append((normalized * num_chars).astype(np.int32))
-
-    return ascii_frames, rows, src_fps
 
 
 def extract_audio_wav(video_path, wav_path):
@@ -177,7 +79,9 @@ def extract_audio_wav(video_path, wav_path):
 def main():
     print("Loading and processing video frames...")
     crop_bounds = detect_vertical_crop(VIDEO_PATH) if AUTO_CROP_BARS else (0, 0)
-    ascii_frames, rows, src_fps = load_video_frames(VIDEO_PATH, COLS, crop_bounds)
+    ascii_frames, rows, src_fps = load_video_frames(
+        VIDEO_PATH, COLS, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, AUTO_CROP_BARS
+    )
     total_frames = len(ascii_frames)
 
     win_w = COLS * CELL_W

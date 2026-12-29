@@ -110,22 +110,50 @@ def apply_blink(frame, blink, eyes_cfg, lid_tex, x_grid, y_grid):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def detect_eye_centers(img):
+    """Attempts automatic Haar-cascade detection of left and right eye centers."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml")
+    faces = face_cascade.detectMultiScale(gray, 1.1, 4)
+    if len(faces) == 0:
+        return None
+    x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
+    roi = gray[y : y + int(h * 0.65), x : x + w]
+    eyes = eye_cascade.detectMultiScale(roi, 1.1, 4)
+    if len(eyes) < 2:
+        return None
+    centers = sorted(
+        [(float(x + ex + ew / 2.0), float(y + ey + eh / 2.0)) for (ex, ey, ew, eh) in eyes[:4]],
+        key=lambda pt: pt[0],
+    )
+    return centers[0], centers[-1]
+
+
 def render_eyes_media(
     image_path,
     out_image="eyes.png",
     out_video="eyes.mp4",
-    left_eye=(316.5, 385.0),
-    right_eye=(348.5, 368.0),
+    left_eye=None,
+    right_eye=None,
     duration=8.0,
     fps=30.0,
+    scale=12.6,
+    enable_blink=True,
 ):
     """Generates enhanced eyes.png and animated H.264 eyes.mp4 from a portrait photo."""
     img = cv2.imread(image_path)
     if img is None:
         raise FileNotFoundError(f"Could not read image: {image_path}")
 
+    if left_eye is None or right_eye is None:
+        detected = detect_eye_centers(img)
+        if detected is None:
+            raise ValueError("Could not auto-detect eyes; pass --left-eye X Y and --right-eye X Y.")
+        left_eye, right_eye = detected
+
     out_w, out_h = 900, 390
-    base, vig = extract_straight_eyes(img, left_eye, right_eye, out_w=out_w, out_h=out_h)
+    base, vig = extract_straight_eyes(img, left_eye, right_eye, out_w=out_w, out_h=out_h, scale=scale)
 
     eyes_still = np.clip(base.astype(np.float32) * vig, 0, 255).astype(np.uint8)
     cv2.imwrite(out_image, eyes_still)
@@ -148,7 +176,7 @@ def render_eyes_media(
         for i in range(total_frames):
             t = i / fps
             phase = 2.0 * np.pi * (t / duration)
-            b = blink_curve(t)
+            b = blink_curve(t) if enable_blink else 0.0
             frame = apply_blink(base, b, DEFAULT_EYES_CFG, lid_tex, x_grid, y_grid)
 
             gleam = 1.0 + (1.0 - b) * (0.06 * np.sin(2.0 * phase) + 0.04) * glow_mask
@@ -187,22 +215,26 @@ def render_eyes_media(
 def main():
     parser = argparse.ArgumentParser(description="Extract and animate eyes from a portrait photo.")
     parser.add_argument("image", help="Path to source portrait photo")
-    parser.add_argument("--left-eye", type=float, nargs=2, default=[316.5, 385.0], metavar=("X", "Y"))
-    parser.add_argument("--right-eye", type=float, nargs=2, default=[348.5, 368.0], metavar=("X", "Y"))
+    parser.add_argument("--left-eye", type=float, nargs=2, default=None, metavar=("X", "Y"))
+    parser.add_argument("--right-eye", type=float, nargs=2, default=None, metavar=("X", "Y"))
     parser.add_argument("--out-image", default="eyes.png")
     parser.add_argument("--out-video", default="eyes.mp4")
     parser.add_argument("--duration", type=float, default=8.0)
     parser.add_argument("--fps", type=float, default=30.0)
+    parser.add_argument("--scale", type=float, default=12.6)
+    parser.add_argument("--no-blink", action="store_true", help="Disable natural blink animation.")
     args = parser.parse_args()
 
     render_eyes_media(
         args.image,
         out_image=args.out_image,
         out_video=args.out_video,
-        left_eye=tuple(args.left_eye),
-        right_eye=tuple(args.right_eye),
+        left_eye=tuple(args.left_eye) if args.left_eye else None,
+        right_eye=tuple(args.right_eye) if args.right_eye else None,
         duration=args.duration,
         fps=args.fps,
+        scale=args.scale,
+        enable_blink=not args.no_blink,
     )
     print(f"Saved {args.out_image} and {args.out_video}")
 

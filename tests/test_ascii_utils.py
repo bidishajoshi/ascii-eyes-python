@@ -5,8 +5,15 @@ import unittest
 import cv2
 import numpy as np
 
-from ascii_utils import detect_vertical_crop, load_mono_font, load_video_frames
-from photo_to_eyes import blink_curve, build_edge_vignette
+from ascii_utils import (
+    build_bgr_glyph_bank,
+    detect_vertical_crop,
+    generate_intro_particles,
+    load_mono_font,
+    load_video_frames,
+    resolve_video_path,
+)
+from photo_to_eyes import blink_curve, build_edge_vignette, detect_eye_centers
 
 
 class AsciiUtilsTests(unittest.TestCase):
@@ -51,6 +58,29 @@ class AsciiUtilsTests(unittest.TestCase):
         self.assertEqual(vig.shape, (60, 100, 1))
         self.assertEqual(float(vig[0, 0, 0]), 0.0)
         self.assertAlmostEqual(float(vig[30, 50, 0]), 1.0, places=4)
+
+    def test_glyph_bank_and_vectorized_render(self):
+        font = load_mono_font(12)
+        chars = " .#"
+        bank = build_bgr_glyph_bank(chars, font, 8, 12)
+        self.assertEqual(bank.shape, (3, 12, 8, 3))
+        grid = np.array([[0, 1, 2], [2, 1, 0]], dtype=np.int32)
+        rendered = bank[grid].transpose(0, 2, 1, 3, 4).reshape(24, 24, 3)
+        self.assertEqual(rendered.shape, (24, 24, 3))
+
+    def test_generate_intro_particles_skips_empty_cells(self):
+        grid = np.array([[0, 2], [1, 0]], dtype=np.int32)
+        particles = generate_intro_particles(grid, 2, 2, 8, 12, 100, 100, offset_x=10, offset_y=5, seed=42)
+        self.assertEqual(len(particles), 2)
+        targets = {(p[2], p[3], p[4]) for p in particles}
+        self.assertEqual(targets, {(18, 5, 2), (10, 17, 1)})
+
+    def test_resolve_video_path_prefers_explicit_path(self):
+        self.assertEqual(resolve_video_path("custom.mp4"), "custom.mp4")
+
+    def test_detect_eye_centers_returns_none_on_blank(self):
+        blank = np.zeros((100, 100, 3), dtype=np.uint8)
+        self.assertIsNone(detect_eye_centers(blank))
 
 
 if __name__ == "__main__":

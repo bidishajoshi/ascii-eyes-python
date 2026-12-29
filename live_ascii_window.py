@@ -1,5 +1,5 @@
+import argparse
 import os
-import random
 import subprocess
 import time
 
@@ -11,12 +11,18 @@ except ImportError:
 import cv2
 import imageio_ffmpeg
 import numpy as np
-from PIL import Image, ImageDraw
 
-from ascii_utils import detect_vertical_crop, load_mono_font, load_video_frames
+from ascii_utils import (
+    build_bgr_glyph_bank,
+    detect_vertical_crop,
+    generate_intro_particles,
+    load_mono_font,
+    load_video_frames,
+    resolve_video_path,
+)
 
 # --- Configuration ---
-VIDEO_PATH = "eyes.mp4" if os.path.exists("eyes.mp4") else "video_1.mp4"
+VIDEO_PATH = resolve_video_path()
 WINDOW_NAME = "ASCII Eyes"
 TEMP_AUDIO = "temp_live_audio.wav"
 
@@ -37,16 +43,12 @@ WIN_POS_X = 320
 WIN_POS_Y = 90
 
 
-def build_glyph_bank(font):
-    """Pre-renders each ASCII character as a BGR pixel tile."""
-    bank = []
-    bg_rgb = (BG_COLOR[2], BG_COLOR[1], BG_COLOR[0])
-    for ch in ASCII_CHARS:
-        tile = Image.new("RGB", (CELL_W, CELL_H), bg_rgb)
-        ImageDraw.Draw(tile).text((0, 0), ch, font=font, fill=FG_COLOR)
-        arr_bgr = cv2.cvtColor(np.array(tile, dtype=np.uint8), cv2.COLOR_RGB2BGR)
-        bank.append(arr_bgr)
-    return np.stack(bank, axis=0)
+def parse_args():
+    """Parses optional CLI arguments for live playback."""
+    parser = argparse.ArgumentParser(description="Live floating ASCII eyes window.")
+    parser.add_argument("--video", default=None, help="Input video path (defaults to eyes.mp4).")
+    parser.add_argument("--no-audio", action="store_true", help="Mute audio playback.")
+    return parser.parse_args()
 
 
 def extract_audio_wav(video_path, wav_path):
@@ -77,10 +79,14 @@ def extract_audio_wav(video_path, wav_path):
 
 
 def main():
+    args = parse_args()
+    video_path = resolve_video_path(args.video)
+    play_audio = PLAY_AUDIO and (not args.no_audio)
+
     print("Loading and processing video frames...")
-    crop_bounds = detect_vertical_crop(VIDEO_PATH) if AUTO_CROP_BARS else (0, 0)
+    crop_bounds = detect_vertical_crop(video_path) if AUTO_CROP_BARS else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
-        VIDEO_PATH, COLS, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, AUTO_CROP_BARS
+        video_path, COLS, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, AUTO_CROP_BARS
     )
     total_frames = len(ascii_frames)
 
@@ -95,23 +101,12 @@ def main():
         disp_h = 620
 
     font = load_mono_font(FONT_SIZE)
-    glyph_bank = build_glyph_bank(font)
+    glyph_bank = build_bgr_glyph_bank(ASCII_CHARS, font, CELL_W, CELL_H, BG_COLOR, FG_COLOR)
+    particles = generate_intro_particles(
+        ascii_frames[0], COLS, rows, CELL_W, CELL_H, win_w, win_h
+    )
 
-    # Prepare random starting positions for the scatter-to-eyes intro
-    first_frame = ascii_frames[0]
-    particles = []
-    for r in range(rows):
-        for c in range(COLS):
-            c_idx = int(first_frame[r, c])
-            if c_idx == 0:
-                continue
-            tx = c * CELL_W
-            ty = r * CELL_H
-            sx = random.randint(-50, win_w + 50)
-            sy = random.randint(-50, win_h + 50)
-            particles.append((sx, sy, tx, ty, c_idx))
-
-    audio_ready = PLAY_AUDIO and (winsound is not None) and extract_audio_wav(VIDEO_PATH, TEMP_AUDIO)
+    audio_ready = play_audio and (winsound is not None) and extract_audio_wav(video_path, TEMP_AUDIO)
 
     print("Running live window... (Press ESC or Q to quit)")
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)

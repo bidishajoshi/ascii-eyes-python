@@ -1,9 +1,17 @@
 import os
+import random
 import sys
 
 import cv2
 import numpy as np
-from PIL import ImageFont
+from PIL import Image, ImageDraw, ImageFont
+
+
+def resolve_video_path(preferred=None):
+    """Returns preferred video path if provided, else eyes.mp4 or video_1.mp4."""
+    if preferred:
+        return preferred
+    return "eyes.mp4" if os.path.exists("eyes.mp4") else "video_1.mp4"
 
 
 def load_mono_font(size):
@@ -21,6 +29,46 @@ def load_mono_font(size):
         if os.path.exists(path):
             return ImageFont.truetype(path, size)
     return ImageFont.load_default()
+
+
+def build_bgr_glyph_bank(ascii_chars, font, cell_w, cell_h, bg_color=(5, 5, 5), fg_color=(240, 240, 240)):
+    """Pre-renders each ASCII character as a BGR pixel tile array."""
+    bank = []
+    bg_rgb = (bg_color[2], bg_color[1], bg_color[0])
+    for ch in ascii_chars:
+        tile = Image.new("RGB", (cell_w, cell_h), bg_rgb)
+        ImageDraw.Draw(tile).text((0, 0), ch, font=font, fill=fg_color)
+        arr_bgr = cv2.cvtColor(np.array(tile, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+        bank.append(arr_bgr)
+    return np.stack(bank, axis=0)
+
+
+def generate_intro_particles(
+    first_frame,
+    cols,
+    rows,
+    cell_w,
+    cell_h,
+    canvas_w,
+    canvas_h,
+    offset_x=0,
+    offset_y=0,
+    seed=None,
+):
+    """Generates scatter-to-eyes particle coordinates for non-empty cells."""
+    rng = random.Random(seed) if seed is not None else random
+    particles = []
+    for r in range(rows):
+        for c in range(cols):
+            c_idx = int(first_frame[r, c])
+            if c_idx == 0:
+                continue
+            tx = offset_x + c * cell_w
+            ty = offset_y + r * cell_h
+            sx = rng.randint(-50, canvas_w + 50)
+            sy = rng.randint(-50, canvas_h + 50)
+            particles.append((sx, sy, tx, ty, c_idx))
+    return particles
 
 
 def detect_vertical_crop(path):

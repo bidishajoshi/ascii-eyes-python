@@ -1,17 +1,23 @@
+import argparse
 import os
-import random
 import subprocess
 import sys
 
 import cv2
 import imageio_ffmpeg
 import numpy as np
-from PIL import Image, ImageDraw
 
-from ascii_utils import detect_vertical_crop, load_mono_font, load_video_frames
+from ascii_utils import (
+    build_bgr_glyph_bank,
+    detect_vertical_crop,
+    generate_intro_particles,
+    load_mono_font,
+    load_video_frames,
+    resolve_video_path,
+)
 
 # --- Configuration ---
-VIDEO_PATH = "eyes.mp4" if os.path.exists("eyes.mp4") else "video_1.mp4"
+VIDEO_PATH = resolve_video_path()
 TEMP_VIDEO = "temp_ascii_silent.mp4"   # Temporary file (auto-removed)
 OUTPUT_PATH = "ascii_eyes_final.mp4"   # Final H.264 MP4 output with audio
 
@@ -24,33 +30,29 @@ OUT_H = 1920            # 9:16 vertical format for Reels/Shorts
 INTRO_DURATION = 2.5    # Seconds for scatter-to-eyes intro
 AUTO_CROP_BARS = True   # Removes top/bottom black bars to sharpen details
 
+BG_COLOR = (5, 5, 5)
+FG_COLOR = (240, 240, 240)
 # Dark-to-bright ASCII characters
 ASCII_CHARS = " .:-=+*#%@"
 
 
-def build_char_assets(font):
-    """Creates RGB tiles (main loop) and RGBA sprites (intro scatter) per character."""
-    rgb_tiles = []
-    rgba_sprites = []
-    for ch in ASCII_CHARS:
-        tile = Image.new("RGB", (CELL_W, CELL_H), (5, 5, 5))
-        ImageDraw.Draw(tile).text((0, 0), ch, font=font, fill=(240, 240, 240))
-        rgb_tiles.append(tile)
-
-        sprite = Image.new("RGBA", (CELL_W, CELL_H), (0, 0, 0, 0))
-        ImageDraw.Draw(sprite).text((0, 0), ch, font=font, fill=(240, 240, 240, 255))
-        rgba_sprites.append(sprite)
-    return rgb_tiles, rgba_sprites
+def parse_args():
+    """Parses optional CLI arguments for offline MP4 rendering."""
+    parser = argparse.ArgumentParser(description="Render 9:16 ASCII eyes MP4 video.")
+    parser.add_argument("--video", default=None, help="Input video path (defaults to eyes.mp4).")
+    parser.add_argument("--output", default=OUTPUT_PATH, help="Final H.264 MP4 output path.")
+    return parser.parse_args()
 
 
-def main():
+def render_video(video_path, output_path, cols=COLS, intro_duration=INTRO_DURATION, auto_crop=AUTO_CROP_BARS):
+    """Renders scatter-to-eyes ASCII animation to an H.264 MP4 with optional audio."""
     print("1/3 Analyzing video and loading frames...")
-    crop_bounds = detect_vertical_crop(VIDEO_PATH) if AUTO_CROP_BARS else (0, 0)
+    crop_bounds = detect_vertical_crop(video_path) if auto_crop else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
-        VIDEO_PATH, COLS, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, AUTO_CROP_BARS
+        video_path, cols, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, auto_crop
     )
 
-    ascii_w = COLS * CELL_W
+    ascii_w = cols * CELL_W
     ascii_h = rows * CELL_H
 
     # Even dimensions required for libx264 (yuv420p)
@@ -63,20 +65,10 @@ def main():
     offset_y = (canvas_h - ascii_h) // 2
 
     font = load_mono_font(FONT_SIZE)
-    rgb_tiles, rgba_sprites = build_char_assets(font)
-
-    first_frame = ascii_frames[0]
-    particles = []
-    for r in range(rows):
-        for c in range(COLS):
-            char_idx = int(first_frame[r, c])
-            if char_idx == 0:
-                continue
-            tx = offset_x + c * CELL_W
-            ty = offset_y + r * CELL_H
-            sx = random.randint(-50, canvas_w + 50)
-            sy = random.randint(-50, canvas_h + 50)
-            particles.append((sx, sy, tx, ty, char_idx))
+    glyph_bank = build_bgr_glyph_bank(ASCII_CHARS, font, CELL_W, CELL_H, BG_COLOR, FG_COLOR)
+    particles = generate_intro_particles(
+        ascii_frames[0], cols, rows, CELL_W, CELL_H, canvas_w, canvas_h, offset_x, offset_y
+    )
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(TEMP_VIDEO, fourcc, src_fps, (canvas_w, canvas_h))
@@ -84,34 +76,36 @@ def main():
         print("Error: Could not create temporary video file.")
         sys.exit(1)
 
-    intro_frames = int(INTRO_DURATION * src_fps)
+    intro_frames = int(intro_duration * src_fps)
     total_frames = len(ascii_frames)
     print(f"2/3 Rendering frames ({total_frames} frames @ {src_fps:.2f} FPS)...")
 
     try:
         for frame_idx, grid in enumerate(ascii_frames):
-            canvas = Image.new("RGB", (canvas_w, canvas_h), (5, 5, 5))
+            canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+            canvas[:] = BG_COLOR
 
             if frame_idx < intro_frames:
                 t = frame_idx / max(1, intro_frames)
-                ease = 1 - (1 - t) ** 3
+                ease = 1.0 - (1.0 - t) ** 3
                 for sx, sy, tx, ty, char_idx in particles:
                     x = int(sx + (tx - sx) * ease)
                     y = int(sy + (ty - sy) * ease)
-                    sprite = rgba_sprites[char_idx]
-                    canvas.paste(sprite, (x, y), sprite)
+                    x1 = max(0, x)
+                    y1 = max(0, y)
+                    x2 = min(canvas_w, x + CELL_W)
+                    y2 = min(canvas_h, y + CELL_H)
+                    if x1 < x2 and y1 < y2:
+                        gx1 = x1 - x
+                        gy1 = y1 - y
+                        patch = glyph_bank[char_idx, gy1 : gy1 + (y2 - y1), gx1 : gx1 + (x2 - x1)]
+                        dest = canvas[y1:y2, x1:x2]
+                        np.maximum(dest, patch, out=dest)
             else:
-                for r in range(rows):
-                    y = offset_y + r * CELL_H
-                    row_data = grid[r]
-                    for c in range(COLS):
-                        char_idx = int(row_data[c])
-                        if char_idx > 0:
-                            canvas.paste(rgb_tiles[char_idx], (offset_x + c * CELL_W, y))
+                ascii_bgr = glyph_bank[grid].transpose(0, 2, 1, 3, 4).reshape(ascii_h, ascii_w, 3)
+                canvas[offset_y : offset_y + ascii_h, offset_x : offset_x + ascii_w] = ascii_bgr
 
-            frame_rgb = np.array(canvas)
-            frame_bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
-            writer.write(frame_bgr)
+            writer.write(canvas)
 
             if (frame_idx + 1) % 60 == 0 or frame_idx + 1 == total_frames:
                 print(f"    Progress: {frame_idx + 1}/{total_frames}")
@@ -121,19 +115,19 @@ def main():
         print("3/3 Merging original audio and encoding H.264 MP4...")
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         cmd = [
-            ffmpeg, "-y",
+            ffmpeg, "-y", "-loglevel", "error",
             "-i", TEMP_VIDEO,
-            "-i", VIDEO_PATH,
+            "-i", video_path,
             "-map", "0:v:0",
             "-map", "1:a:0?",
             "-c:v", "libx264",
             "-pix_fmt", "yuv420p",
             "-c:a", "aac",
             "-shortest",
-            OUTPUT_PATH,
+            output_path,
         ]
         subprocess.run(cmd, check=True)
-        print(f"\nDone! Final video saved as: {OUTPUT_PATH}")
+        print(f"\nDone! Final video saved as: {output_path}")
     finally:
         writer.release()
         if os.path.exists(TEMP_VIDEO):
@@ -141,6 +135,11 @@ def main():
                 os.remove(TEMP_VIDEO)
             except OSError:
                 pass
+
+
+def main():
+    args = parse_args()
+    render_video(resolve_video_path(args.video), args.output)
 
 
 if __name__ == "__main__":

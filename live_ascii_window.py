@@ -19,6 +19,7 @@ from ascii_utils import (
     load_mono_font,
     load_video_frames,
     resolve_video_path,
+    validate_ascii_chars,
 )
 
 # --- Configuration ---
@@ -43,12 +44,12 @@ WIN_POS_X = 320
 WIN_POS_Y = 90
 
 
-def parse_args():
+def parse_args(argv=None):
     """Parses optional CLI arguments for live playback."""
     parser = argparse.ArgumentParser(description="Live floating ASCII eyes window.")
     parser.add_argument("--video", default=None, help="Input video path (defaults to eyes.mp4).")
     parser.add_argument("--no-audio", action="store_true", help="Mute audio playback.")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def extract_audio_wav(video_path, wav_path):
@@ -79,6 +80,7 @@ def extract_audio_wav(video_path, wav_path):
 
 
 def main():
+    validate_ascii_chars(ASCII_CHARS)
     args = parse_args()
     video_path = resolve_video_path(args.video)
     play_audio = PLAY_AUDIO and (not args.no_audio)
@@ -108,7 +110,7 @@ def main():
 
     audio_ready = play_audio and (winsound is not None) and extract_audio_wav(video_path, TEMP_AUDIO)
 
-    print("Running live window... (Press ESC or Q to quit)")
+    print("Running live window... (Space: pause/resume, R: replay intro, ESC/Q: quit)")
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(WINDOW_NAME, disp_w, disp_h)
     cv2.moveWindow(WINDOW_NAME, WIN_POS_X, WIN_POS_Y)
@@ -124,10 +126,14 @@ def main():
         )
 
     try:
-        start_time = time.perf_counter()
+        paused = False
+        elapsed = 0.0
+        last_tick = time.perf_counter()
         while True:
             t_frame_start = time.perf_counter()
-            elapsed = t_frame_start - start_time
+            if not paused:
+                elapsed += t_frame_start - last_tick
+            last_tick = t_frame_start
 
             if elapsed < INTRO_DURATION:
                 canvas = np.empty((win_h, win_w, 3), dtype=np.uint8)
@@ -162,6 +168,11 @@ def main():
             key = cv2.waitKey(wait_ms) & 0xFF
             if key in (27, ord("q")):
                 break
+            if key == ord(" "):
+                paused = not paused
+            elif key in (ord("r"), ord("R")):
+                elapsed = 0.0
+                paused = False
 
             try:
                 if cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:

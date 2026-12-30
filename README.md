@@ -32,8 +32,9 @@ pip install opencv-python numpy pillow imageio-ffmpeg
 
 ## Modules & Tests
 
-- **`ascii_utils.py`** — Shared font loader, glyph bank builder, intro particle generator, vertical black-bar detection, and contrast-normalized frame loader.
+- **`ascii_utils.py`** — Shared font loader, glyph bank builder, intro particle generator, vertical black-bar detection, ASCII text/grid converters, and contrast-normalized frame loader.
 - **`photo_to_eyes.py`** — Crops, levels, enhances, and animates natural blinking + subtle breathing motion from a still portrait photo into `eyes.png` and `eyes.mp4`.
+- **`export_ascii_art.py`** — Exports an ASCII text file (`.txt`) or rendered `.png` snapshot from an image or video frame.
 
 Run the unit tests:
 ```bash
@@ -46,8 +47,8 @@ py -m unittest discover -s tests -v
 ```bash
 py live_ascii_window.py
 ```
-- Press **`ESC`** or **`Q`** to close.
-- Set `PLAY_AUDIO = False` if you want to mute laptop audio.
+- Press **`Space`** to pause/resume, **`R`** to replay the scatter intro, and **`ESC`** or **`Q`** to close.
+- Pass `--no-audio` (or set `PLAY_AUDIO = False`) to mute audio, or `--video path/to/clip.mp4`.
 - Adjust `WIN_POS_X`, `WIN_POS_Y`, or `COLS` to position the window next to your code.
 - *(Note: Live audio uses `winsound` on Windows; on macOS/Linux the visual animation runs silently.)*
 
@@ -56,6 +57,12 @@ py live_ascii_window.py
 py make_ascii_video.py
 ```
 - Outputs **`ascii_eyes_final.mp4`** in the same folder.
+- Optional flags: `--video`, `--output`, `--cols`, `--intro-duration`, `--no-crop`, `--quiet`.
+
+### 3. Export ASCII Text / PNG Snapshot
+```bash
+py export_ascii_art.py eyes.png --txt eyes_ascii.txt --png eyes_ascii.png
+```
 
 ## Customization
 

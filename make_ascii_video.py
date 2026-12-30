@@ -14,6 +14,7 @@ from ascii_utils import (
     load_mono_font,
     load_video_frames,
     resolve_video_path,
+    validate_ascii_chars,
 )
 
 # --- Configuration ---
@@ -36,17 +37,30 @@ FG_COLOR = (240, 240, 240)
 ASCII_CHARS = " .:-=+*#%@"
 
 
-def parse_args():
+def parse_args(argv=None):
     """Parses optional CLI arguments for offline MP4 rendering."""
     parser = argparse.ArgumentParser(description="Render 9:16 ASCII eyes MP4 video.")
     parser.add_argument("--video", default=None, help="Input video path (defaults to eyes.mp4).")
     parser.add_argument("--output", default=OUTPUT_PATH, help="Final H.264 MP4 output path.")
-    return parser.parse_args()
+    parser.add_argument("--cols", type=int, default=COLS, help="Grid width in characters.")
+    parser.add_argument("--intro-duration", type=float, default=INTRO_DURATION, help="Scatter intro seconds.")
+    parser.add_argument("--no-crop", action="store_true", help="Disable automatic black-bar cropping.")
+    parser.add_argument("--quiet", action="store_true", help="Reduce console progress logging.")
+    return parser.parse_args(argv)
 
 
-def render_video(video_path, output_path, cols=COLS, intro_duration=INTRO_DURATION, auto_crop=AUTO_CROP_BARS):
+def render_video(
+    video_path,
+    output_path,
+    cols=COLS,
+    intro_duration=INTRO_DURATION,
+    auto_crop=AUTO_CROP_BARS,
+    quiet=False,
+):
     """Renders scatter-to-eyes ASCII animation to an H.264 MP4 with optional audio."""
-    print("1/3 Analyzing video and loading frames...")
+    validate_ascii_chars(ASCII_CHARS)
+    if not quiet:
+        print("1/3 Analyzing video and loading frames...")
     crop_bounds = detect_vertical_crop(video_path) if auto_crop else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
         video_path, cols, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, auto_crop
@@ -78,7 +92,8 @@ def render_video(video_path, output_path, cols=COLS, intro_duration=INTRO_DURATI
 
     intro_frames = int(intro_duration * src_fps)
     total_frames = len(ascii_frames)
-    print(f"2/3 Rendering frames ({total_frames} frames @ {src_fps:.2f} FPS)...")
+    if not quiet:
+        print(f"2/3 Rendering frames ({total_frames} frames @ {src_fps:.2f} FPS)...")
 
     try:
         for frame_idx, grid in enumerate(ascii_frames):
@@ -107,12 +122,13 @@ def render_video(video_path, output_path, cols=COLS, intro_duration=INTRO_DURATI
 
             writer.write(canvas)
 
-            if (frame_idx + 1) % 60 == 0 or frame_idx + 1 == total_frames:
+            if not quiet and ((frame_idx + 1) % 60 == 0 or frame_idx + 1 == total_frames):
                 print(f"    Progress: {frame_idx + 1}/{total_frames}")
 
         writer.release()
 
-        print("3/3 Merging original audio and encoding H.264 MP4...")
+        if not quiet:
+            print("3/3 Merging original audio and encoding H.264 MP4...")
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         cmd = [
             ffmpeg, "-y", "-loglevel", "error",
@@ -139,7 +155,14 @@ def render_video(video_path, output_path, cols=COLS, intro_duration=INTRO_DURATI
 
 def main():
     args = parse_args()
-    render_video(resolve_video_path(args.video), args.output)
+    render_video(
+        resolve_video_path(args.video),
+        args.output,
+        cols=args.cols,
+        intro_duration=args.intro_duration,
+        auto_crop=not args.no_crop,
+        quiet=args.quiet,
+    )
 
 
 if __name__ == "__main__":

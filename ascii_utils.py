@@ -7,6 +7,32 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 
+def validate_ascii_chars(ascii_chars):
+    """Validates that the ASCII character ramp has at least two characters."""
+    if not isinstance(ascii_chars, str) or len(ascii_chars) < 2:
+        raise ValueError("ASCII_CHARS must be a string with at least 2 characters.")
+    return ascii_chars
+
+
+def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars):
+    """Maps a single grayscale image to an ASCII character index grid."""
+    validate_ascii_chars(ascii_chars)
+    h, w = gray.shape[:2]
+    rows = max(1, int((h / w) * cols * (cell_w / cell_h)))
+    small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
+    lo, hi = np.percentile(small, 5), np.percentile(small, 95)
+    if hi - lo < 1e-5:
+        hi = lo + 1.0
+    normalized = np.clip((small - lo) / (hi - lo), 0.0, 1.0)
+    return (normalized * (len(ascii_chars) - 1)).astype(np.int32)
+
+
+def render_ascii_text(grid, ascii_chars):
+    """Converts a 2D index grid into a newline-separated ASCII string."""
+    validate_ascii_chars(ascii_chars)
+    return "\n".join("".join(ascii_chars[int(idx)] for idx in row) for row in grid)
+
+
 def resolve_video_path(preferred=None):
     """Returns preferred video path if provided, else eyes.mp4 or video_1.mp4."""
     if preferred:

@@ -13,6 +13,8 @@ from ascii_utils import (
     generate_intro_particles,
     load_mono_font,
     load_video_frames,
+    render_ascii_bgr_frame,
+    render_particles_frame,
     resolve_video_path,
     validate_ascii_chars,
 )
@@ -97,27 +99,16 @@ def render_video(
 
     try:
         for frame_idx, grid in enumerate(ascii_frames):
-            canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
-            canvas[:] = BG_COLOR
-
             if frame_idx < intro_frames:
                 t = frame_idx / max(1, intro_frames)
                 ease = 1.0 - (1.0 - t) ** 3
-                for sx, sy, tx, ty, char_idx in particles:
-                    x = int(sx + (tx - sx) * ease)
-                    y = int(sy + (ty - sy) * ease)
-                    x1 = max(0, x)
-                    y1 = max(0, y)
-                    x2 = min(canvas_w, x + CELL_W)
-                    y2 = min(canvas_h, y + CELL_H)
-                    if x1 < x2 and y1 < y2:
-                        gx1 = x1 - x
-                        gy1 = y1 - y
-                        patch = glyph_bank[char_idx, gy1 : gy1 + (y2 - y1), gx1 : gx1 + (x2 - x1)]
-                        dest = canvas[y1:y2, x1:x2]
-                        np.maximum(dest, patch, out=dest)
+                canvas = render_particles_frame(
+                    particles, glyph_bank, canvas_w, canvas_h, CELL_W, CELL_H, ease, BG_COLOR
+                )
             else:
-                ascii_bgr = glyph_bank[grid].transpose(0, 2, 1, 3, 4).reshape(ascii_h, ascii_w, 3)
+                canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+                canvas[:] = BG_COLOR
+                ascii_bgr = render_ascii_bgr_frame(grid, glyph_bank, CELL_W, CELL_H)
                 canvas[offset_y : offset_y + ascii_h, offset_x : offset_x + ascii_w] = ascii_bgr
 
             writer.write(canvas)

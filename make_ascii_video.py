@@ -18,6 +18,7 @@ from ascii_utils import (
     resolve_video_path,
     validate_ascii_chars,
 )
+from presets import get_canvas_preset, get_char_ramp, get_color_theme
 
 # --- Configuration ---
 VIDEO_PATH = resolve_video_path()
@@ -48,6 +49,10 @@ def parse_args(argv=None):
     parser.add_argument("--intro-duration", type=float, default=INTRO_DURATION, help="Scatter intro seconds.")
     parser.add_argument("--no-crop", action="store_true", help="Disable automatic black-bar cropping.")
     parser.add_argument("--quiet", action="store_true", help="Reduce console progress logging.")
+    parser.add_argument("--theme", default="mono", help="Color theme (mono, emerald, amber, ice).")
+    parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
+    parser.add_argument("--preset", default="reels", help="Canvas preset (reels, square, landscape).")
+    parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
     return parser.parse_args(argv)
 
 
@@ -58,22 +63,28 @@ def render_video(
     intro_duration=INTRO_DURATION,
     auto_crop=AUTO_CROP_BARS,
     quiet=False,
+    theme="mono",
+    ramp="classic",
+    preset="reels",
+    invert=False,
 ):
     """Renders scatter-to-eyes ASCII animation to an H.264 MP4 with optional audio."""
-    validate_ascii_chars(ASCII_CHARS)
+    ascii_chars = validate_ascii_chars(get_char_ramp(ramp))
+    bg_color, fg_color = get_color_theme(theme)
+    out_w, out_h = get_canvas_preset(preset)
     if not quiet:
         print("1/3 Analyzing video and loading frames...")
     crop_bounds = detect_vertical_crop(video_path) if auto_crop else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
-        video_path, cols, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, auto_crop
+        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, auto_crop, invert=invert
     )
 
     ascii_w = cols * CELL_W
     ascii_h = rows * CELL_H
 
     # Even dimensions required for libx264 (yuv420p)
-    canvas_w = max(OUT_W, ascii_w)
-    canvas_h = max(OUT_H, ascii_h)
+    canvas_w = max(out_w, ascii_w)
+    canvas_h = max(out_h, ascii_h)
     canvas_w += canvas_w % 2
     canvas_h += canvas_h % 2
 
@@ -81,7 +92,7 @@ def render_video(
     offset_y = (canvas_h - ascii_h) // 2
 
     font = load_mono_font(FONT_SIZE)
-    glyph_bank = build_bgr_glyph_bank(ASCII_CHARS, font, CELL_W, CELL_H, BG_COLOR, FG_COLOR)
+    glyph_bank = build_bgr_glyph_bank(ascii_chars, font, CELL_W, CELL_H, bg_color, fg_color)
     particles = generate_intro_particles(
         ascii_frames[0], cols, rows, CELL_W, CELL_H, canvas_w, canvas_h, offset_x, offset_y
     )
@@ -103,11 +114,11 @@ def render_video(
                 t = frame_idx / max(1, intro_frames)
                 ease = 1.0 - (1.0 - t) ** 3
                 canvas = render_particles_frame(
-                    particles, glyph_bank, canvas_w, canvas_h, CELL_W, CELL_H, ease, BG_COLOR
+                    particles, glyph_bank, canvas_w, canvas_h, CELL_W, CELL_H, ease, bg_color
                 )
             else:
                 canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
-                canvas[:] = BG_COLOR
+                canvas[:] = bg_color
                 ascii_bgr = render_ascii_bgr_frame(grid, glyph_bank, CELL_W, CELL_H)
                 canvas[offset_y : offset_y + ascii_h, offset_x : offset_x + ascii_w] = ascii_bgr
 
@@ -153,6 +164,10 @@ def main():
         intro_duration=args.intro_duration,
         auto_crop=not args.no_crop,
         quiet=args.quiet,
+        theme=args.theme,
+        ramp=args.ramp,
+        preset=args.preset,
+        invert=args.invert,
     )
 
 

@@ -104,6 +104,26 @@ def generate_intro_particles(
     return particles
 
 
+def render_particles_frame(particles, glyph_bank, canvas_w, canvas_h, cell_w, cell_h, ease, bg_color=(5, 5, 5)):
+    """Renders a scatter-to-eyes intro frame onto a fresh BGR canvas."""
+    canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+    canvas[:] = bg_color
+    for sx, sy, tx, ty, c_idx in particles:
+        x = int(sx + (tx - sx) * ease)
+        y = int(sy + (ty - sy) * ease)
+        x1 = max(0, x)
+        y1 = max(0, y)
+        x2 = min(canvas_w, x + cell_w)
+        y2 = min(canvas_h, y + cell_h)
+        if x1 < x2 and y1 < y2:
+            gx1 = x1 - x
+            gy1 = y1 - y
+            patch = glyph_bank[c_idx, gy1 : gy1 + (y2 - y1), gx1 : gx1 + (x2 - x1)]
+            dest = canvas[y1:y2, x1:x2]
+            np.maximum(dest, patch, out=dest)
+    return canvas
+
+
 def detect_vertical_crop(path):
     """Detects top and bottom black bars and returns active row bounds."""
     cap = cv2.VideoCapture(path)

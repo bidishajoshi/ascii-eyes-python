@@ -13,18 +13,20 @@ DEFAULT_EYES_CFG = [
 ]
 
 
-def build_edge_vignette(out_w, out_h):
+def build_edge_vignette(out_w, out_h, strength=1.3):
     """Creates a smooth rectangular edge fade so background edges blend into black."""
+    if strength <= 0:
+        return np.ones((out_h, out_w, 1), dtype=np.float32)
     y_grid, x_grid = np.ogrid[:out_h, :out_w]
     top_fade = np.clip(y_grid / (out_h * 0.13), 0.0, 1.0)
     bot_fade = np.clip((out_h - 1 - y_grid) / (out_h * 0.13), 0.0, 1.0)
     left_fade = np.clip(x_grid / (out_w * 0.14), 0.0, 1.0)
     right_fade = np.clip((out_w - 1 - x_grid) / (out_w * 0.14), 0.0, 1.0)
-    vig = (top_fade * bot_fade * left_fade * right_fade) ** 1.3
+    vig = (top_fade * bot_fade * left_fade * right_fade) ** strength
     return vig[:, :, None].astype(np.float32)
 
 
-def extract_straight_eyes(img, left_eye, right_eye, out_w=900, out_h=390, scale=12.6):
+def extract_straight_eyes(img, left_eye, right_eye, out_w=900, out_h=390, scale=12.6, vignette_strength=1.3):
     """Levels, crops, denoises, and enhances the eye region from a portrait image."""
     p1 = np.array(left_eye, dtype=np.float64)
     p2 = np.array(right_eye, dtype=np.float64)
@@ -50,7 +52,7 @@ def extract_straight_eyes(img, left_eye, right_eye, out_w=900, out_h=390, scale=
     l_gamma = np.power(l_enh.astype(np.float32) / 255.0, 1.15)
     l_final = np.clip(l_gamma * 255.0, 0, 255).astype(np.uint8)
     base = cv2.cvtColor(cv2.merge([l_final, a_chan, b_chan]), cv2.COLOR_LAB2BGR)
-    return base, build_edge_vignette(out_w, out_h)
+    return base, build_edge_vignette(out_w, out_h, strength=vignette_strength)
 
 
 def blink_curve(t, blink_times=(3.25, 6.10), duration=0.28):
@@ -140,6 +142,7 @@ def render_eyes_media(
     fps=30.0,
     scale=12.6,
     enable_blink=True,
+    vignette_strength=1.3,
 ):
     """Generates enhanced eyes.png and animated H.264 eyes.mp4 from a portrait photo."""
     img = cv2.imread(image_path)
@@ -158,7 +161,9 @@ def render_eyes_media(
             os.makedirs(parent, exist_ok=True)
 
     out_w, out_h = 900, 390
-    base, vig = extract_straight_eyes(img, left_eye, right_eye, out_w=out_w, out_h=out_h, scale=scale)
+    base, vig = extract_straight_eyes(
+        img, left_eye, right_eye, out_w=out_w, out_h=out_h, scale=scale, vignette_strength=vignette_strength
+    )
 
     eyes_still = np.clip(base.astype(np.float32) * vig, 0, 255).astype(np.uint8)
     cv2.imwrite(out_image, eyes_still)
@@ -229,6 +234,7 @@ def main():
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--scale", type=float, default=12.6)
     parser.add_argument("--no-blink", action="store_true", help="Disable natural blink animation.")
+    parser.add_argument("--vignette-strength", type=float, default=1.3, help="Edge vignette exponent (0 disables).")
     args = parser.parse_args()
 
     out_image = os.path.join(args.out_dir, os.path.basename(args.out_image)) if args.out_dir else args.out_image
@@ -243,6 +249,7 @@ def main():
         fps=args.fps,
         scale=args.scale,
         enable_blink=not args.no_blink,
+        vignette_strength=args.vignette_strength,
     )
     print(f"Saved {args.out_image} and {args.out_video}")
 

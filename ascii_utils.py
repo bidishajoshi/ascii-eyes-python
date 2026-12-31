@@ -14,11 +14,18 @@ def validate_ascii_chars(ascii_chars):
     return ascii_chars
 
 
+def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
+    """Computes aspect-ratio-corrected ASCII row count for an image frame."""
+    if img_height <= 0 or img_width <= 0:
+        raise ValueError("Image dimensions must be positive.")
+    return max(1, int((img_height / img_width) * cols * (cell_w / cell_h)))
+
+
 def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
     h, w = gray.shape[:2]
-    rows = max(1, int((h / w) * cols * (cell_w / cell_h)))
+    rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
     small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
     lo, hi = np.percentile(small, 5), np.percentile(small, 95)
     if hi - lo < 1e-5:
@@ -153,8 +160,7 @@ def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto
 
         if rows is None:
             h, w = gray.shape
-            aspect_ratio = h / w
-            rows = max(1, int(aspect_ratio * cols * (cell_w / cell_h)))
+            rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
 
         small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA)
         raw_frames.append(small.astype(np.float32))

@@ -53,11 +53,28 @@ class ExportAndCliTests(unittest.TestCase):
         self.assertEqual(l_args.video, "clip.mp4")
         self.assertTrue(l_args.no_audio)
 
-        r_args = parse_render_args(["--cols", "100", "--intro-duration", "1.5", "--no-crop", "--quiet"])
+        r_args = parse_render_args(
+            ["--cols", "100", "--intro-duration", "1.5", "--no-crop", "--quiet", "--theme", "emerald", "--preset", "square"]
+        )
         self.assertEqual(r_args.cols, 100)
         self.assertAlmostEqual(r_args.intro_duration, 1.5)
         self.assertTrue(r_args.no_crop)
         self.assertTrue(r_args.quiet)
+        self.assertEqual(r_args.theme, "emerald")
+        self.assertEqual(r_args.preset, "square")
+
+    def test_export_snapshot_html_and_theme(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            src_img = os.path.join(tmpdir, "src.png")
+            html_out = os.path.join(tmpdir, "out.html")
+            sample = np.full((40, 80), 180, dtype=np.uint8)
+            cv2.imwrite(src_img, sample)
+            export_snapshot(src_img, html_out=html_out, cols=20, theme="ice", invert=True)
+            self.assertTrue(os.path.exists(html_out))
+            with open(html_out, "r", encoding="utf-8") as handle:
+                content = handle.read()
+            self.assertIn("<pre", content)
+            self.assertIn("#afe6ff", content)
 
 
 if __name__ == "__main__":

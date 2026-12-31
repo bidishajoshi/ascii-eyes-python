@@ -18,6 +18,8 @@ from ascii_utils import (
     generate_intro_particles,
     load_mono_font,
     load_video_frames,
+    render_ascii_bgr_frame,
+    render_particles_frame,
     resolve_video_path,
     validate_ascii_chars,
 )
@@ -136,30 +138,14 @@ def main():
             last_tick = t_frame_start
 
             if elapsed < INTRO_DURATION:
-                canvas = np.empty((win_h, win_w, 3), dtype=np.uint8)
-                canvas[:] = BG_COLOR
                 t = min(elapsed / INTRO_DURATION, 1.0)
                 ease = 1.0 - (1.0 - t) ** 3
-
-                for sx, sy, tx, ty, c_idx in particles:
-                    x = int(sx + (tx - sx) * ease)
-                    y = int(sy + (ty - sy) * ease)
-                    x1 = max(0, x)
-                    y1 = max(0, y)
-                    x2 = min(win_w, x + CELL_W)
-                    y2 = min(win_h, y + CELL_H)
-                    if x1 < x2 and y1 < y2:
-                        gx1 = x1 - x
-                        gy1 = y1 - y
-                        gx2 = gx1 + (x2 - x1)
-                        gy2 = gy1 + (y2 - y1)
-                        patch = glyph_bank[c_idx, gy1:gy2, gx1:gx2]
-                        dest = canvas[y1:y2, x1:x2]
-                        np.maximum(dest, patch, out=dest)
+                canvas = render_particles_frame(
+                    particles, glyph_bank, win_w, win_h, CELL_W, CELL_H, ease, BG_COLOR
+                )
             else:
                 frame_idx = int((elapsed - INTRO_DURATION) * src_fps) % total_frames
-                grid = ascii_frames[frame_idx]
-                canvas = glyph_bank[grid].transpose(0, 2, 1, 3, 4).reshape(win_h, win_w, 3)
+                canvas = render_ascii_bgr_frame(ascii_frames[frame_idx], glyph_bank, CELL_W, CELL_H)
 
             cv2.imshow(WINDOW_NAME, canvas)
 

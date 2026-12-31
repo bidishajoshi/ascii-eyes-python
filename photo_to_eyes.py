@@ -152,6 +152,11 @@ def render_eyes_media(
             raise ValueError("Could not auto-detect eyes; pass --left-eye X Y and --right-eye X Y.")
         left_eye, right_eye = detected
 
+    for target in (out_image, out_video):
+        parent = os.path.dirname(os.path.abspath(target))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+
     out_w, out_h = 900, 390
     base, vig = extract_straight_eyes(img, left_eye, right_eye, out_w=out_w, out_h=out_h, scale=scale)
 
@@ -217,6 +222,7 @@ def main():
     parser.add_argument("image", help="Path to source portrait photo")
     parser.add_argument("--left-eye", type=float, nargs=2, default=None, metavar=("X", "Y"))
     parser.add_argument("--right-eye", type=float, nargs=2, default=None, metavar=("X", "Y"))
+    parser.add_argument("--out-dir", default="", help="Optional directory for generated image and video.")
     parser.add_argument("--out-image", default="eyes.png")
     parser.add_argument("--out-video", default="eyes.mp4")
     parser.add_argument("--duration", type=float, default=8.0)
@@ -225,10 +231,12 @@ def main():
     parser.add_argument("--no-blink", action="store_true", help="Disable natural blink animation.")
     args = parser.parse_args()
 
+    out_image = os.path.join(args.out_dir, os.path.basename(args.out_image)) if args.out_dir else args.out_image
+    out_video = os.path.join(args.out_dir, os.path.basename(args.out_video)) if args.out_dir else args.out_video
     render_eyes_media(
         args.image,
-        out_image=args.out_image,
-        out_video=args.out_video,
+        out_image=out_image,
+        out_video=out_video,
         left_eye=tuple(args.left_eye) if args.left_eye else None,
         right_eye=tuple(args.right_eye) if args.right_eye else None,
         duration=args.duration,

@@ -129,6 +129,9 @@ def render_video(
 
         writer.release()
 
+        out_dir = os.path.dirname(os.path.abspath(output_path))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
         if not quiet:
             print("3/3 Merging original audio and encoding H.264 MP4...")
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()

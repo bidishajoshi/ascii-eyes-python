@@ -21,7 +21,7 @@ def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
     return max(1, int((img_height / img_width) * cols * (cell_w / cell_h)))
 
 
-def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars):
+def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
     if gray is None or gray.size == 0:
@@ -35,6 +35,8 @@ def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars):
     if hi - lo < 1e-5:
         hi = lo + 1.0
     normalized = np.clip((small - lo) / (hi - lo), 0.0, 1.0)
+    if invert:
+        normalized = 1.0 - normalized
     return (normalized * (len(ascii_chars) - 1)).astype(np.int32)
 
 
@@ -164,7 +166,7 @@ def detect_vertical_crop(path):
     return int(active[0]), int(active[-1]) + 1
 
 
-def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto_crop_bars=True):
+def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto_crop_bars=True, invert=False):
     """Loads video frames and maps grayscale intensity to ASCII character indices."""
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
@@ -211,6 +213,8 @@ def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto
     ascii_frames = []
     for frame in raw_frames:
         normalized = np.clip((frame - lo) / (hi - lo), 0.0, 1.0)
+        if invert:
+            normalized = 1.0 - normalized
         ascii_frames.append((normalized * num_chars).astype(np.int32))
 
     return ascii_frames, rows, src_fps

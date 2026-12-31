@@ -23,6 +23,7 @@ from ascii_utils import (
     resolve_video_path,
     validate_ascii_chars,
 )
+from presets import get_char_ramp, get_color_theme
 
 # --- Configuration ---
 VIDEO_PATH = resolve_video_path()
@@ -51,6 +52,9 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Live floating ASCII eyes window.")
     parser.add_argument("--video", default=None, help="Input video path (defaults to eyes.mp4).")
     parser.add_argument("--no-audio", action="store_true", help="Mute audio playback.")
+    parser.add_argument("--theme", default="mono", help="Color theme (mono, emerald, amber, ice).")
+    parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
+    parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
     return parser.parse_args(argv)
 
 
@@ -82,15 +86,16 @@ def extract_audio_wav(video_path, wav_path):
 
 
 def main():
-    validate_ascii_chars(ASCII_CHARS)
     args = parse_args()
+    ascii_chars = validate_ascii_chars(get_char_ramp(args.ramp))
+    bg_color, fg_color = get_color_theme(args.theme)
     video_path = resolve_video_path(args.video)
     play_audio = PLAY_AUDIO and (not args.no_audio)
 
     print("Loading and processing video frames...")
     crop_bounds = detect_vertical_crop(video_path) if AUTO_CROP_BARS else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
-        video_path, COLS, CELL_W, CELL_H, ASCII_CHARS, crop_bounds, AUTO_CROP_BARS
+        video_path, COLS, CELL_W, CELL_H, ascii_chars, crop_bounds, AUTO_CROP_BARS, invert=args.invert
     )
     total_frames = len(ascii_frames)
 
@@ -105,7 +110,7 @@ def main():
         disp_h = 620
 
     font = load_mono_font(FONT_SIZE)
-    glyph_bank = build_bgr_glyph_bank(ASCII_CHARS, font, CELL_W, CELL_H, BG_COLOR, FG_COLOR)
+    glyph_bank = build_bgr_glyph_bank(ascii_chars, font, CELL_W, CELL_H, bg_color, fg_color)
     particles = generate_intro_particles(
         ascii_frames[0], COLS, rows, CELL_W, CELL_H, win_w, win_h
     )
@@ -141,7 +146,7 @@ def main():
                 t = min(elapsed / INTRO_DURATION, 1.0)
                 ease = 1.0 - (1.0 - t) ** 3
                 canvas = render_particles_frame(
-                    particles, glyph_bank, win_w, win_h, CELL_W, CELL_H, ease, BG_COLOR
+                    particles, glyph_bank, win_w, win_h, CELL_W, CELL_H, ease, bg_color
                 )
             else:
                 frame_idx = int((elapsed - INTRO_DURATION) * src_fps) % total_frames

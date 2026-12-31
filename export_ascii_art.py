@@ -1,4 +1,5 @@
 import argparse
+import html
 import os
 
 import cv2
@@ -46,6 +47,7 @@ def export_snapshot(
     frame_idx=0,
     theme="mono",
     invert=False,
+    html_out=None,
 ):
     """Exports an ASCII text file and/or PNG image snapshot from an image or video frame."""
     gray = read_grayscale_source(source_path, frame_idx=frame_idx)
@@ -63,6 +65,20 @@ def export_snapshot(
         rendered = bank[grid].transpose(0, 2, 1, 3, 4).reshape(rows * cell_h, cols * cell_w, 3)
         cv2.imwrite(png_out, rendered)
 
+    if html_out:
+        bg_hex = f"#{bg_color[2]:02x}{bg_color[1]:02x}{bg_color[0]:02x}"
+        fg_hex = f"#{fg_color[0]:02x}{fg_color[1]:02x}{fg_color[2]:02x}"
+        escaped = html.escape(render_ascii_text(grid, ascii_chars))
+        doc = (
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>ASCII Eyes</title></head>"
+            f"<body style=\"margin:0;padding:24px;background:{bg_hex};color:{fg_hex};"
+            "display:flex;justify-content:center;align-items:center;min-height:100vh;\">"
+            f"<pre style=\"font:bold 11px/11px Consolas,monospace;margin:0;\">{escaped}</pre>"
+            "</body></html>"
+        )
+        with open(html_out, "w", encoding="utf-8") as handle:
+            handle.write(doc)
+
     return grid
 
 
@@ -77,6 +93,7 @@ def parse_args(argv=None):
     parser.add_argument("--theme", default="mono", help="Color theme (mono, emerald, amber, ice).")
     parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
     parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
+    parser.add_argument("--html", default="", help="Optional standalone HTML output path.")
     return parser.parse_args(argv)
 
 
@@ -91,6 +108,7 @@ def main():
         frame_idx=args.frame,
         theme=args.theme,
         invert=args.invert,
+        html_out=args.html or None,
     )
     print("Export complete.")
 

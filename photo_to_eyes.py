@@ -145,6 +145,8 @@ def render_eyes_media(
     vignette_strength=1.3,
 ):
     """Generates enhanced eyes.png and animated H.264 eyes.mp4 from a portrait photo."""
+    if duration <= 0 or fps <= 0 or scale <= 0:
+        raise ValueError("duration, fps, and scale must be positive numbers.")
     img = cv2.imread(image_path)
     if img is None:
         raise FileNotFoundError(f"Could not read image: {image_path}")

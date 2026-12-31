@@ -24,6 +24,10 @@ def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
 def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
+    if gray is None or gray.size == 0:
+        raise ValueError("Input grayscale image cannot be empty.")
+    if cols < 1 or cell_w < 1 or cell_h < 1:
+        raise ValueError("cols, cell_w, and cell_h must be >= 1.")
     h, w = gray.shape[:2]
     rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
     small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)

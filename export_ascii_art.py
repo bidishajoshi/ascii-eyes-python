@@ -9,6 +9,7 @@ from ascii_utils import (
     load_mono_font,
     render_ascii_text,
 )
+from presets import get_char_ramp, get_color_theme
 
 DEFAULT_CHARS = " .:-=+*#%@"
 
@@ -43,10 +44,13 @@ def export_snapshot(
     font_size=12,
     ascii_chars=DEFAULT_CHARS,
     frame_idx=0,
+    theme="mono",
+    invert=False,
 ):
     """Exports an ASCII text file and/or PNG image snapshot from an image or video frame."""
     gray = read_grayscale_source(source_path, frame_idx=frame_idx)
-    grid = image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars)
+    grid = image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=invert)
+    bg_color, fg_color = get_color_theme(theme)
 
     if txt_out:
         with open(txt_out, "w", encoding="utf-8") as handle:
@@ -55,7 +59,7 @@ def export_snapshot(
     if png_out:
         rows = grid.shape[0]
         font = load_mono_font(font_size)
-        bank = build_bgr_glyph_bank(ascii_chars, font, cell_w, cell_h)
+        bank = build_bgr_glyph_bank(ascii_chars, font, cell_w, cell_h, bg_color, fg_color)
         rendered = bank[grid].transpose(0, 2, 1, 3, 4).reshape(rows * cell_h, cols * cell_w, 3)
         cv2.imwrite(png_out, rendered)
 
@@ -70,6 +74,9 @@ def parse_args(argv=None):
     parser.add_argument("--cols", type=int, default=115, help="Output width in characters.")
     parser.add_argument("--txt", default="eyes_ascii.txt", help="Output text file path (pass '' to skip).")
     parser.add_argument("--png", default="", help="Optional output PNG file path.")
+    parser.add_argument("--theme", default="mono", help="Color theme (mono, emerald, amber, ice).")
+    parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
+    parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
     return parser.parse_args(argv)
 
 
@@ -80,7 +87,10 @@ def main():
         txt_out=args.txt or None,
         png_out=args.png or None,
         cols=args.cols,
+        ascii_chars=get_char_ramp(args.ramp),
         frame_idx=args.frame,
+        theme=args.theme,
+        invert=args.invert,
     )
     print("Export complete.")
 

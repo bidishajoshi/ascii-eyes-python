@@ -7,10 +7,14 @@ import numpy as np
 
 from ascii_utils import (
     build_bgr_glyph_bank,
+    compute_grid_rows,
     detect_vertical_crop,
     generate_intro_particles,
+    image_to_ascii_grid,
     load_mono_font,
     load_video_frames,
+    render_ascii_bgr_frame,
+    render_particles_frame,
     resolve_video_path,
 )
 from photo_to_eyes import blink_curve, build_edge_vignette, detect_eye_centers
@@ -81,6 +85,31 @@ class AsciiUtilsTests(unittest.TestCase):
     def test_detect_eye_centers_returns_none_on_blank(self):
         blank = np.zeros((100, 100, 3), dtype=np.uint8)
         self.assertIsNone(detect_eye_centers(blank))
+
+
+    def test_compute_grid_rows_and_validation(self):
+        self.assertGreaterEqual(compute_grid_rows(400, 800, 100, 8, 12), 1)
+        with self.assertRaises(ValueError):
+            compute_grid_rows(0, 100, 50, 8, 12)
+        with self.assertRaises(ValueError):
+            image_to_ascii_grid(np.zeros((0, 0), dtype=np.uint8), 10, 8, 12, " .@")
+
+    def test_render_particles_and_bgr_frame(self):
+        font = load_mono_font(12)
+        bank = build_bgr_glyph_bank(" .#", font, 8, 12)
+        grid = np.array([[0, 2], [1, 2]], dtype=np.int32)
+        particles = generate_intro_particles(grid, 2, 2, 8, 12, 32, 32, seed=1)
+        p_frame = render_particles_frame(particles, bank, 32, 32, 8, 12, 1.0)
+        self.assertEqual(p_frame.shape, (32, 32, 3))
+        b_frame = render_ascii_bgr_frame(grid, bank, 8, 12)
+        self.assertEqual(b_frame.shape, (24, 16, 3))
+
+    def test_image_to_ascii_grid_invert(self):
+        grad = np.tile(np.linspace(0, 255, 20, dtype=np.uint8), (10, 1))
+        normal = image_to_ascii_grid(grad, 10, 8, 12, " .#", invert=False)
+        inverted = image_to_ascii_grid(grad, 10, 8, 12, " .#", invert=True)
+        self.assertLess(int(normal[0, 0]), int(normal[0, -1]))
+        self.assertGreater(int(inverted[0, 0]), int(inverted[0, -1]))
 
 
 if __name__ == "__main__":

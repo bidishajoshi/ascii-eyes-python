@@ -55,6 +55,8 @@ def parse_args(argv=None):
     parser.add_argument("--theme", default="mono", help="Color theme (mono, emerald, amber, ice).")
     parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
     parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
+    parser.add_argument("--cols", type=int, default=COLS, help="Width in ASCII characters.")
+    parser.add_argument("--fps-limit", type=float, default=0.0, help="Optional max display FPS cap.")
     return parser.parse_args(argv)
 
 
@@ -94,12 +96,14 @@ def main():
 
     print("Loading and processing video frames...")
     crop_bounds = detect_vertical_crop(video_path) if AUTO_CROP_BARS else (0, 0)
+    cols = max(1, args.cols)
     ascii_frames, rows, src_fps = load_video_frames(
-        video_path, COLS, CELL_W, CELL_H, ascii_chars, crop_bounds, AUTO_CROP_BARS, invert=args.invert
+        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, AUTO_CROP_BARS, invert=args.invert
     )
     total_frames = len(ascii_frames)
+    target_fps = min(src_fps, args.fps_limit) if args.fps_limit > 0 else src_fps
 
-    win_w = COLS * CELL_W
+    win_w = cols * CELL_W
     win_h = rows * CELL_H
 
     # Cap window height so it fits comfortably on laptop displays
@@ -112,7 +116,7 @@ def main():
     font = load_mono_font(FONT_SIZE)
     glyph_bank = build_bgr_glyph_bank(ascii_chars, font, CELL_W, CELL_H, bg_color, fg_color)
     particles = generate_intro_particles(
-        ascii_frames[0], COLS, rows, CELL_W, CELL_H, win_w, win_h
+        ascii_frames[0], cols, rows, CELL_W, CELL_H, win_w, win_h
     )
 
     audio_ready = play_audio and (winsound is not None) and extract_audio_wav(video_path, TEMP_AUDIO)
@@ -155,7 +159,7 @@ def main():
             cv2.imshow(WINDOW_NAME, canvas)
 
             render_ms = (time.perf_counter() - t_frame_start) * 1000.0
-            wait_ms = max(1, int((1000.0 / src_fps) - render_ms))
+            wait_ms = max(1, int((1000.0 / target_fps) - render_ms))
             key = cv2.waitKey(wait_ms) & 0xFF
             if key in (27, ord("q")):
                 break

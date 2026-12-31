@@ -124,6 +124,12 @@ def render_particles_frame(particles, glyph_bank, canvas_w, canvas_h, cell_w, ce
     return canvas
 
 
+def render_ascii_bgr_frame(grid, glyph_bank, cell_w, cell_h):
+    """Vectorized conversion from an ASCII index grid to a BGR pixel image."""
+    rows, cols = grid.shape
+    return glyph_bank[grid].transpose(0, 2, 1, 3, 4).reshape(rows * cell_h, cols * cell_w, 3)
+
+
 def detect_vertical_crop(path):
     """Detects top and bottom black bars and returns active row bounds."""
     cap = cv2.VideoCapture(path)

@@ -26,3 +26,17 @@ def get_color_theme(name):
     if name not in COLOR_THEMES:
         raise KeyError(f"Unknown color theme '{name}'. Available: {', '.join(sorted(COLOR_THEMES))}")
     return COLOR_THEMES[name]
+
+
+CANVAS_PRESETS = {
+    "reels": (1080, 1920),
+    "square": (1080, 1080),
+    "landscape": (1920, 1080),
+}
+
+
+def get_canvas_preset(name):
+    """Returns (width, height) tuple for a named video canvas preset."""
+    if name not in CANVAS_PRESETS:
+        raise KeyError(f"Unknown canvas preset '{name}'. Available: {', '.join(sorted(CANVAS_PRESETS))}")
+    return CANVAS_PRESETS[name]

@@ -12,3 +12,17 @@ COLOR_THEMES = {
     "amber": ((6, 10, 18), (255, 195, 90)),
     "ice": ((16, 10, 6), (175, 230, 255)),
 }
+
+
+def get_char_ramp(name):
+    """Returns a named ASCII character ramp or raises KeyError if unknown."""
+    if name not in CHAR_RAMPS:
+        raise KeyError(f"Unknown char ramp '{name}'. Available: {', '.join(sorted(CHAR_RAMPS))}")
+    return CHAR_RAMPS[name]
+
+
+def get_color_theme(name):
+    """Returns (bg_bgr, fg_rgb) tuple for a named color theme."""
+    if name not in COLOR_THEMES:
+        raise KeyError(f"Unknown color theme '{name}'. Available: {', '.join(sorted(COLOR_THEMES))}")
+    return COLOR_THEMES[name]

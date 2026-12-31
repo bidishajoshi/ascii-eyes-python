@@ -21,7 +21,7 @@ def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
     return max(1, int((img_height / img_width) * cols * (cell_w / cell_h)))
 
 
-def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False):
+def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, low_pct=5.0, high_pct=95.0):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
     if gray is None or gray.size == 0:
@@ -31,7 +31,7 @@ def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False):
     h, w = gray.shape[:2]
     rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
     small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
-    lo, hi = np.percentile(small, 5), np.percentile(small, 95)
+    lo, hi = np.percentile(small, low_pct), np.percentile(small, high_pct)
     if hi - lo < 1e-5:
         hi = lo + 1.0
     normalized = np.clip((small - lo) / (hi - lo), 0.0, 1.0)
@@ -166,7 +166,18 @@ def detect_vertical_crop(path):
     return int(active[0]), int(active[-1]) + 1
 
 
-def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto_crop_bars=True, invert=False):
+def load_video_frames(
+    path,
+    cols,
+    cell_w,
+    cell_h,
+    ascii_chars,
+    crop_bounds,
+    auto_crop_bars=True,
+    invert=False,
+    low_pct=5.0,
+    high_pct=95.0,
+):
     """Loads video frames and maps grayscale intensity to ASCII character indices."""
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
@@ -205,7 +216,7 @@ def load_video_frames(path, cols, cell_w, cell_h, ascii_chars, crop_bounds, auto
 
     # Fixed global contrast across the whole video to avoid flickering
     stack = np.stack(raw_frames, axis=0)
-    lo, hi = np.percentile(stack, 5), np.percentile(stack, 95)
+    lo, hi = np.percentile(stack, low_pct), np.percentile(stack, high_pct)
     if hi - lo < 1e-5:
         hi = lo + 1.0
 

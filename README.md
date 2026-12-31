@@ -59,10 +59,11 @@ py make_ascii_video.py
 - Outputs **`ascii_eyes_final.mp4`** in the same folder.
 - Optional flags: `--video`, `--output`, `--cols`, `--intro-duration`, `--no-crop`, `--quiet`.
 
-### 3. Export ASCII Text / PNG Snapshot
+### 3. Export ASCII Text / PNG / HTML Snapshot
 ```bash
-py export_ascii_art.py eyes.png --txt eyes_ascii.txt --png eyes_ascii.png
+py export_ascii_art.py eyes.png --txt eyes_ascii.txt --png eyes_ascii.png --html eyes_ascii.html --theme emerald
 ```
+- All CLI tools support `--theme` (`mono`, `emerald`, `amber`, `ice`), `--ramp` (`classic`, `dense`, `blocks`, `minimal`), and `--invert`.
 
 ## Presets
 

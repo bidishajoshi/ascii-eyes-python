@@ -64,6 +64,12 @@ py make_ascii_video.py
 py export_ascii_art.py eyes.png --txt eyes_ascii.txt --png eyes_ascii.png
 ```
 
+## Presets
+
+- **Character ramps (`presets.py`):** `classic`, `dense`, `blocks`, `minimal`
+- **Color themes (`presets.py`):** `mono`, `emerald`, `amber`, `ice`
+- **Canvas presets (`presets.py`):** `reels` (1080×1920), `square` (1080×1080), `landscape` (1920×1080)
+
 ## Customization
 
 - **Characters:** Edit `ASCII_CHARS = " .:-=+*#%@"`

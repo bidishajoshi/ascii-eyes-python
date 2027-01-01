@@ -9,13 +9,16 @@ from ascii_utils import (
     build_bgr_glyph_bank,
     compute_grid_rows,
     detect_vertical_crop,
+    ease_out_cubic,
     generate_intro_particles,
     image_to_ascii_grid,
     load_mono_font,
     load_video_frames,
+    normalize_contrast,
     render_ascii_bgr_frame,
     render_particles_frame,
     resolve_video_path,
+    validate_percentiles,
 )
 from photo_to_eyes import blink_curve, build_edge_vignette, detect_eye_centers
 
@@ -110,6 +113,21 @@ class AsciiUtilsTests(unittest.TestCase):
         inverted = image_to_ascii_grid(grad, 10, 8, 12, " .#", invert=True)
         self.assertLess(int(normal[0, 0]), int(normal[0, -1]))
         self.assertGreater(int(inverted[0, 0]), int(inverted[0, -1]))
+
+
+    def test_normalize_contrast_gamma_and_percentiles(self):
+        vals = np.array([0.0, 50.0, 100.0], dtype=np.float32)
+        out = normalize_contrast(vals, 0.0, 100.0, gamma=2.0)
+        self.assertAlmostEqual(float(out[1]), 0.25, places=4)
+        with self.assertRaises(ValueError):
+            normalize_contrast(vals, 0.0, 100.0, gamma=0.0)
+        with self.assertRaises(ValueError):
+            validate_percentiles(95.0, 5.0)
+
+    def test_ease_out_cubic_clamps_range(self):
+        self.assertEqual(ease_out_cubic(-1.0), 0.0)
+        self.assertEqual(ease_out_cubic(2.0), 1.0)
+        self.assertAlmostEqual(ease_out_cubic(0.5), 0.875, places=4)
 
 
 if __name__ == "__main__":

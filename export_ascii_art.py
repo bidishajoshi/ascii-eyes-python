@@ -8,6 +8,7 @@ from ascii_utils import (
     build_bgr_glyph_bank,
     image_to_ascii_grid,
     load_mono_font,
+    render_ascii_bgr_frame,
     render_ascii_text,
 )
 from presets import get_char_ramp, get_color_theme
@@ -54,15 +55,20 @@ def export_snapshot(
     grid = image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=invert)
     bg_color, fg_color = get_color_theme(theme)
 
+    for out_path in (txt_out, png_out, html_out):
+        if out_path:
+            parent = os.path.dirname(os.path.abspath(out_path))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+
     if txt_out:
         with open(txt_out, "w", encoding="utf-8") as handle:
             handle.write(render_ascii_text(grid, ascii_chars) + "\n")
 
     if png_out:
-        rows = grid.shape[0]
         font = load_mono_font(font_size)
         bank = build_bgr_glyph_bank(ascii_chars, font, cell_w, cell_h, bg_color, fg_color)
-        rendered = bank[grid].transpose(0, 2, 1, 3, 4).reshape(rows * cell_h, cols * cell_w, 3)
+        rendered = render_ascii_bgr_frame(grid, bank, cell_w, cell_h)
         cv2.imwrite(png_out, rendered)
 
     if html_out:

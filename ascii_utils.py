@@ -125,6 +125,12 @@ def generate_intro_particles(
     return particles
 
 
+def ease_out_cubic(progress):
+    """Computes cubic ease-out factor for normalized progress in [0.0, 1.0]."""
+    t = min(max(float(progress), 0.0), 1.0)
+    return 1.0 - (1.0 - t) ** 3
+
+
 def render_particles_frame(particles, glyph_bank, canvas_w, canvas_h, cell_w, cell_h, ease, bg_color=(5, 5, 5)):
     """Renders a scatter-to-eyes intro frame onto a fresh BGR canvas."""
     canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)

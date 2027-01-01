@@ -15,6 +15,7 @@ import numpy as np
 from ascii_utils import (
     build_bgr_glyph_bank,
     detect_vertical_crop,
+    ease_out_cubic,
     generate_intro_particles,
     load_mono_font,
     load_video_frames,
@@ -23,7 +24,7 @@ from ascii_utils import (
     resolve_video_path,
     validate_ascii_chars,
 )
-from presets import get_char_ramp, get_color_theme
+from presets import get_char_ramp, get_color_theme, list_presets
 
 # --- Configuration ---
 VIDEO_PATH = resolve_video_path()
@@ -57,6 +58,8 @@ def parse_args(argv=None):
     parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
     parser.add_argument("--cols", type=int, default=COLS, help="Width in ASCII characters.")
     parser.add_argument("--fps-limit", type=float, default=0.0, help="Optional max display FPS cap.")
+    parser.add_argument("--gamma", type=float, default=1.0, help="Contrast gamma adjustment (>0).")
+    parser.add_argument("--list-presets", action="store_true", help="Print available presets and exit.")
     return parser.parse_args(argv)
 
 
@@ -89,6 +92,10 @@ def extract_audio_wav(video_path, wav_path):
 
 def main():
     args = parse_args()
+    if args.list_presets:
+        for kind, names in list_presets().items():
+            print(f"{kind}: {', '.join(names)}")
+        return
     ascii_chars = validate_ascii_chars(get_char_ramp(args.ramp))
     bg_color, fg_color = get_color_theme(args.theme)
     video_path = resolve_video_path(args.video)
@@ -98,7 +105,7 @@ def main():
     crop_bounds = detect_vertical_crop(video_path) if AUTO_CROP_BARS else (0, 0)
     cols = max(1, args.cols)
     ascii_frames, rows, src_fps = load_video_frames(
-        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, AUTO_CROP_BARS, invert=args.invert
+        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, AUTO_CROP_BARS, invert=args.invert, gamma=args.gamma
     )
     total_frames = len(ascii_frames)
     target_fps = min(src_fps, args.fps_limit) if args.fps_limit > 0 else src_fps
@@ -147,8 +154,7 @@ def main():
             last_tick = t_frame_start
 
             if elapsed < INTRO_DURATION:
-                t = min(elapsed / INTRO_DURATION, 1.0)
-                ease = 1.0 - (1.0 - t) ** 3
+                ease = ease_out_cubic(elapsed / INTRO_DURATION)
                 canvas = render_particles_frame(
                     particles, glyph_bank, win_w, win_h, CELL_W, CELL_H, ease, bg_color
                 )

@@ -16,8 +16,8 @@ from presets import get_char_ramp, get_color_theme
 DEFAULT_CHARS = " .:-=+*#%@"
 
 
-def read_grayscale_source(path, frame_idx=0):
-    """Reads a grayscale frame from an image file or a specific video frame."""
+def read_grayscale_source(path, frame_idx=0, time_sec=None):
+    """Reads a grayscale frame from an image file or video at frame_idx/time_sec."""
     ext = os.path.splitext(path)[1].lower()
     if ext in {".png", ".jpg", ".jpeg", ".bmp", ".webp"}:
         gray = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
@@ -28,11 +28,15 @@ def read_grayscale_source(path, frame_idx=0):
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         raise FileNotFoundError(f"Could not open video: {path}")
-    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, frame_idx))
+    target_idx = frame_idx
+    if time_sec is not None:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        target_idx = max(0, int(round(time_sec * fps)))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, target_idx))
     ret, frame = cap.read()
     cap.release()
     if not ret:
-        raise RuntimeError(f"Could not read frame {frame_idx} from {path}")
+        raise RuntimeError(f"Could not read frame {target_idx} from {path}")
     return cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
 
@@ -49,10 +53,12 @@ def export_snapshot(
     theme="mono",
     invert=False,
     html_out=None,
+    gamma=1.0,
+    time_sec=None,
 ):
     """Exports an ASCII text file and/or PNG image snapshot from an image or video frame."""
-    gray = read_grayscale_source(source_path, frame_idx=frame_idx)
-    grid = image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=invert)
+    gray = read_grayscale_source(source_path, frame_idx=frame_idx, time_sec=time_sec)
+    grid = image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=invert, gamma=gamma)
     bg_color, fg_color = get_color_theme(theme)
 
     for out_path in (txt_out, png_out, html_out):
@@ -100,6 +106,8 @@ def parse_args(argv=None):
     parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
     parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
     parser.add_argument("--html", default="", help="Optional standalone HTML output path.")
+    parser.add_argument("--gamma", type=float, default=1.0, help="Contrast gamma adjustment (>0).")
+    parser.add_argument("--time", type=float, default=None, help="Timestamp in seconds for video source.")
     return parser.parse_args(argv)
 
 
@@ -115,6 +123,8 @@ def main():
         theme=args.theme,
         invert=args.invert,
         html_out=args.html or None,
+        gamma=args.gamma,
+        time_sec=args.time,
     )
     print("Export complete.")
 

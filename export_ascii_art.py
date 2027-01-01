@@ -108,24 +108,64 @@ def parse_args(argv=None):
     parser.add_argument("--html", default="", help="Optional standalone HTML output path.")
     parser.add_argument("--gamma", type=float, default=1.0, help="Contrast gamma adjustment (>0).")
     parser.add_argument("--time", type=float, default=None, help="Timestamp in seconds for video source.")
+    parser.add_argument("--batch-frames", type=int, nargs="+", default=None, help="Export multiple video frame indices.")
     return parser.parse_args(argv)
+
+
+def export_batch_frames(
+    source_path,
+    frame_indices,
+    out_dir,
+    cols=115,
+    ramp="classic",
+    theme="mono",
+    invert=False,
+    gamma=1.0,
+):
+    """Exports TXT and PNG snapshots for a list of frame indices into out_dir."""
+    os.makedirs(out_dir, exist_ok=True)
+    chars = get_char_ramp(ramp)
+    for idx in frame_indices:
+        export_snapshot(
+            source_path,
+            txt_out=os.path.join(out_dir, f"frame_{idx:04d}.txt"),
+            png_out=os.path.join(out_dir, f"frame_{idx:04d}.png"),
+            cols=cols,
+            ascii_chars=chars,
+            frame_idx=idx,
+            theme=theme,
+            invert=invert,
+            gamma=gamma,
+        )
 
 
 def main():
     args = parse_args()
-    export_snapshot(
-        args.source,
-        txt_out=args.txt or None,
-        png_out=args.png or None,
-        cols=args.cols,
-        ascii_chars=get_char_ramp(args.ramp),
-        frame_idx=args.frame,
-        theme=args.theme,
-        invert=args.invert,
-        html_out=args.html or None,
-        gamma=args.gamma,
-        time_sec=args.time,
-    )
+    if args.batch_frames:
+        export_batch_frames(
+            args.source,
+            args.batch_frames,
+            out_dir="snapshots",
+            cols=args.cols,
+            ramp=args.ramp,
+            theme=args.theme,
+            invert=args.invert,
+            gamma=args.gamma,
+        )
+    else:
+        export_snapshot(
+            args.source,
+            txt_out=args.txt or None,
+            png_out=args.png or None,
+            cols=args.cols,
+            ascii_chars=get_char_ramp(args.ramp),
+            frame_idx=args.frame,
+            theme=args.theme,
+            invert=args.invert,
+            html_out=args.html or None,
+            gamma=args.gamma,
+            time_sec=args.time,
+        )
     print("Export complete.")
 
 

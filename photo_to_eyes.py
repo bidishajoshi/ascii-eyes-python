@@ -26,7 +26,17 @@ def build_edge_vignette(out_w, out_h, strength=1.3):
     return vig[:, :, None].astype(np.float32)
 
 
-def extract_straight_eyes(img, left_eye, right_eye, out_w=900, out_h=390, scale=12.6, vignette_strength=1.3):
+def extract_straight_eyes(
+    img,
+    left_eye,
+    right_eye,
+    out_w=900,
+    out_h=390,
+    scale=12.6,
+    vignette_strength=1.3,
+    contrast=1.9,
+    sharpness=0.55,
+):
     """Levels, crops, denoises, and enhances the eye region from a portrait image."""
     p1 = np.array(left_eye, dtype=np.float64)
     p2 = np.array(right_eye, dtype=np.float64)
@@ -43,11 +53,11 @@ def extract_straight_eyes(img, left_eye, right_eye, out_w=900, out_h=390, scale=
     )
     clean = cv2.bilateralFilter(straight, d=7, sigmaColor=20, sigmaSpace=20)
     blur = cv2.GaussianBlur(clean, (0, 0), 2.5)
-    sharp = cv2.addWeighted(clean, 1.55, blur, -0.55, 0)
+    sharp = cv2.addWeighted(clean, 1.0 + sharpness, blur, -sharpness, 0)
 
     lab = cv2.cvtColor(sharp, cv2.COLOR_BGR2LAB)
     l_chan, a_chan, b_chan = cv2.split(lab)
-    clahe = cv2.createCLAHE(clipLimit=1.9, tileGridSize=(8, 8))
+    clahe = cv2.createCLAHE(clipLimit=max(0.5, contrast), tileGridSize=(8, 8))
     l_enh = clahe.apply(l_chan)
     l_gamma = np.power(l_enh.astype(np.float32) / 255.0, 1.15)
     l_final = np.clip(l_gamma * 255.0, 0, 255).astype(np.uint8)
@@ -143,6 +153,8 @@ def render_eyes_media(
     scale=12.6,
     enable_blink=True,
     vignette_strength=1.3,
+    contrast=1.9,
+    sharpness=0.55,
 ):
     """Generates enhanced eyes.png and animated H.264 eyes.mp4 from a portrait photo."""
     if duration <= 0 or fps <= 0 or scale <= 0:
@@ -164,7 +176,15 @@ def render_eyes_media(
 
     out_w, out_h = 900, 390
     base, vig = extract_straight_eyes(
-        img, left_eye, right_eye, out_w=out_w, out_h=out_h, scale=scale, vignette_strength=vignette_strength
+        img,
+        left_eye,
+        right_eye,
+        out_w=out_w,
+        out_h=out_h,
+        scale=scale,
+        vignette_strength=vignette_strength,
+        contrast=contrast,
+        sharpness=sharpness,
     )
 
     eyes_still = np.clip(base.astype(np.float32) * vig, 0, 255).astype(np.uint8)
@@ -237,6 +257,8 @@ def main():
     parser.add_argument("--scale", type=float, default=12.6)
     parser.add_argument("--no-blink", action="store_true", help="Disable natural blink animation.")
     parser.add_argument("--vignette-strength", type=float, default=1.3, help="Edge vignette exponent (0 disables).")
+    parser.add_argument("--contrast", type=float, default=1.9, help="CLAHE local contrast clip limit.")
+    parser.add_argument("--sharpness", type=float, default=0.55, help="Unsharp mask strength.")
     args = parser.parse_args()
 
     out_image = os.path.join(args.out_dir, os.path.basename(args.out_image)) if args.out_dir else args.out_image
@@ -252,6 +274,8 @@ def main():
         scale=args.scale,
         enable_blink=not args.no_blink,
         vignette_strength=args.vignette_strength,
+        contrast=args.contrast,
+        sharpness=args.sharpness,
     )
     print(f"Saved {args.out_image} and {args.out_video}")
 

@@ -21,9 +21,24 @@ def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
     return max(1, int((img_height / img_width) * cols * (cell_w / cell_h)))
 
 
+def normalize_contrast(values, lo, hi, invert=False):
+    """Normalizes numeric array values to [0.0, 1.0] with optional inversion."""
+    if hi - lo < 1e-5:
+        hi = lo + 1.0
+    normalized = np.clip((values - lo) / (hi - lo), 0.0, 1.0)
+    return 1.0 - normalized if invert else normalized
+
+
+def validate_percentiles(low_pct, high_pct):
+    """Ensures percentile contrast bounds satisfy 0 <= low_pct < high_pct <= 100."""
+    if not (0.0 <= low_pct < high_pct <= 100.0):
+        raise ValueError("Percentiles must satisfy 0 <= low_pct < high_pct <= 100.")
+
+
 def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, low_pct=5.0, high_pct=95.0):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
+    validate_percentiles(low_pct, high_pct)
     if gray is None or gray.size == 0:
         raise ValueError("Input grayscale image cannot be empty.")
     if cols < 1 or cell_w < 1 or cell_h < 1:
@@ -32,11 +47,7 @@ def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, l
     rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
     small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
     lo, hi = np.percentile(small, low_pct), np.percentile(small, high_pct)
-    if hi - lo < 1e-5:
-        hi = lo + 1.0
-    normalized = np.clip((small - lo) / (hi - lo), 0.0, 1.0)
-    if invert:
-        normalized = 1.0 - normalized
+    normalized = normalize_contrast(small, lo, hi, invert=invert)
     return (normalized * (len(ascii_chars) - 1)).astype(np.int32)
 
 
@@ -214,18 +225,14 @@ def load_video_frames(
         print("Error: No valid frames found in video.")
         sys.exit(1)
 
+    validate_percentiles(low_pct, high_pct)
     # Fixed global contrast across the whole video to avoid flickering
     stack = np.stack(raw_frames, axis=0)
     lo, hi = np.percentile(stack, low_pct), np.percentile(stack, high_pct)
-    if hi - lo < 1e-5:
-        hi = lo + 1.0
-
     num_chars = len(ascii_chars) - 1
-    ascii_frames = []
-    for frame in raw_frames:
-        normalized = np.clip((frame - lo) / (hi - lo), 0.0, 1.0)
-        if invert:
-            normalized = 1.0 - normalized
-        ascii_frames.append((normalized * num_chars).astype(np.int32))
+    ascii_frames = [
+        (normalize_contrast(frame, lo, hi, invert=invert) * num_chars).astype(np.int32)
+        for frame in raw_frames
+    ]
 
     return ascii_frames, rows, src_fps

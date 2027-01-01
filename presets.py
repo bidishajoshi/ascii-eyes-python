@@ -44,3 +44,12 @@ def get_canvas_preset(name):
     if name not in CANVAS_PRESETS:
         raise KeyError(f"Unknown canvas preset '{name}'. Available: {', '.join(sorted(CANVAS_PRESETS))}")
     return CANVAS_PRESETS[name]
+
+
+def list_presets():
+    """Returns sorted names for character ramps, color themes, and canvas presets."""
+    return {
+        "ramps": sorted(CHAR_RAMPS),
+        "themes": sorted(COLOR_THEMES),
+        "canvases": sorted(CANVAS_PRESETS),
+    }

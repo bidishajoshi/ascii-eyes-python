@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from ascii_utils import image_to_ascii_grid, render_ascii_text, validate_ascii_chars
-from export_ascii_art import export_snapshot, parse_args as parse_export_args
+from export_ascii_art import export_batch_frames, export_snapshot, parse_args as parse_export_args
 from live_ascii_window import parse_args as parse_live_args
 from make_ascii_video import parse_args as parse_render_args
 
@@ -75,6 +75,23 @@ class ExportAndCliTests(unittest.TestCase):
                 content = handle.read()
             self.assertIn("<pre", content)
             self.assertIn("#afe6ff", content)
+
+
+    def test_export_batch_frames_and_new_cli_flags(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vid = os.path.join(tmpdir, "clip.mp4")
+            writer = cv2.VideoWriter(vid, cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (80, 60))
+            for i in range(4):
+                writer.write(np.full((60, 80, 3), 40 + i * 50, dtype=np.uint8))
+            writer.release()
+            out_dir = os.path.join(tmpdir, "snaps")
+            export_batch_frames(vid, [0, 2], out_dir, cols=20, theme="matrix", gamma=1.1)
+            self.assertTrue(os.path.exists(os.path.join(out_dir, "frame_0000.txt")))
+            self.assertTrue(os.path.exists(os.path.join(out_dir, "frame_0002.png")))
+        e_args = parse_export_args(["clip.mp4", "--time", "1.5", "--gamma", "1.2", "--batch-frames", "0", "3"])
+        self.assertAlmostEqual(e_args.time, 1.5)
+        self.assertAlmostEqual(e_args.gamma, 1.2)
+        self.assertEqual(e_args.batch_frames, [0, 3])
 
 
 if __name__ == "__main__":

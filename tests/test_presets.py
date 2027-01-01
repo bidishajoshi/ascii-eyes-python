@@ -7,6 +7,7 @@ from presets import (
     get_canvas_preset,
     get_char_ramp,
     get_color_theme,
+    list_presets,
 )
 
 
@@ -35,6 +36,15 @@ class PresetsTests(unittest.TestCase):
             get_color_theme("unknown")
         with self.assertRaises(KeyError):
             get_canvas_preset("unknown")
+
+
+    def test_new_themes_canvases_and_list_presets(self):
+        self.assertIn("matrix", COLOR_THEMES)
+        self.assertIn("rose", COLOR_THEMES)
+        self.assertEqual(get_canvas_preset("portrait_hd"), (720, 1280))
+        self.assertEqual(get_canvas_preset("wide_4k"), (3840, 2160))
+        summary = list_presets()
+        self.assertEqual(set(summary.keys()), {"ramps", "themes", "canvases"})
 
 
 if __name__ == "__main__":

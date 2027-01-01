@@ -21,11 +21,15 @@ def compute_grid_rows(img_height, img_width, cols, cell_w, cell_h):
     return max(1, int((img_height / img_width) * cols * (cell_w / cell_h)))
 
 
-def normalize_contrast(values, lo, hi, invert=False):
-    """Normalizes numeric array values to [0.0, 1.0] with optional inversion."""
+def normalize_contrast(values, lo, hi, invert=False, gamma=1.0):
+    """Normalizes numeric array values to [0.0, 1.0] with gamma and optional inversion."""
+    if gamma <= 0:
+        raise ValueError("gamma must be positive.")
     if hi - lo < 1e-5:
         hi = lo + 1.0
     normalized = np.clip((values - lo) / (hi - lo), 0.0, 1.0)
+    if gamma != 1.0:
+        normalized = np.power(normalized, gamma)
     return 1.0 - normalized if invert else normalized
 
 
@@ -35,7 +39,7 @@ def validate_percentiles(low_pct, high_pct):
         raise ValueError("Percentiles must satisfy 0 <= low_pct < high_pct <= 100.")
 
 
-def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, low_pct=5.0, high_pct=95.0):
+def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, low_pct=5.0, high_pct=95.0, gamma=1.0):
     """Maps a single grayscale image to an ASCII character index grid."""
     validate_ascii_chars(ascii_chars)
     validate_percentiles(low_pct, high_pct)
@@ -47,7 +51,7 @@ def image_to_ascii_grid(gray, cols, cell_w, cell_h, ascii_chars, invert=False, l
     rows = compute_grid_rows(h, w, cols, cell_w, cell_h)
     small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA).astype(np.float32)
     lo, hi = np.percentile(small, low_pct), np.percentile(small, high_pct)
-    normalized = normalize_contrast(small, lo, hi, invert=invert)
+    normalized = normalize_contrast(small, lo, hi, invert=invert, gamma=gamma)
     return (normalized * (len(ascii_chars) - 1)).astype(np.int32)
 
 
@@ -188,6 +192,7 @@ def load_video_frames(
     invert=False,
     low_pct=5.0,
     high_pct=95.0,
+    gamma=1.0,
 ):
     """Loads video frames and maps grayscale intensity to ASCII character indices."""
     cap = cv2.VideoCapture(path)
@@ -231,7 +236,7 @@ def load_video_frames(
     lo, hi = np.percentile(stack, low_pct), np.percentile(stack, high_pct)
     num_chars = len(ascii_chars) - 1
     ascii_frames = [
-        (normalize_contrast(frame, lo, hi, invert=invert) * num_chars).astype(np.int32)
+        (normalize_contrast(frame, lo, hi, invert=invert, gamma=gamma) * num_chars).astype(np.int32)
         for frame in raw_frames
     ]
 

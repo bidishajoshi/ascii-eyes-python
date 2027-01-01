@@ -57,19 +57,20 @@ py live_ascii_window.py
 py make_ascii_video.py
 ```
 - Outputs **`ascii_eyes_final.mp4`** in the same folder.
-- Optional flags: `--video`, `--output`, `--cols`, `--intro-duration`, `--no-crop`, `--quiet`.
+- Optional flags: `--video`, `--output`, `--cols`, `--intro-duration`, `--no-crop`, `--quiet`, `--preset`, `--gamma`, `--fps`.
 
 ### 3. Export ASCII Text / PNG / HTML Snapshot
 ```bash
 py export_ascii_art.py eyes.png --txt eyes_ascii.txt --png eyes_ascii.png --html eyes_ascii.html --theme emerald
 ```
-- All CLI tools support `--theme` (`mono`, `emerald`, `amber`, `ice`), `--ramp` (`classic`, `dense`, `blocks`, `minimal`), and `--invert`.
+- Batch export video frames: `py export_ascii_art.py eyes.mp4 --batch-frames 0 60 120` (or `--time 3.3` for a timestamp).
+- All CLI tools support `--theme` (`mono`, `emerald`, `amber`, `ice`, `matrix`, `rose`), `--ramp` (`classic`, `dense`, `blocks`, `minimal`), `--gamma`, and `--invert`.
 
 ## Presets
 
 - **Character ramps (`presets.py`):** `classic`, `dense`, `blocks`, `minimal`
-- **Color themes (`presets.py`):** `mono`, `emerald`, `amber`, `ice`
-- **Canvas presets (`presets.py`):** `reels` (1080×1920), `square` (1080×1080), `landscape` (1920×1080)
+- **Color themes (`presets.py`):** `mono`, `emerald`, `amber`, `ice`, `matrix`, `rose`
+- **Canvas presets (`presets.py`):** `reels` (1080×1920), `square` (1080×1080), `landscape` (1920×1080), `portrait_hd` (720×1280), `wide_4k` (3840×2160)
 
 ## Customization
 

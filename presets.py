@@ -34,6 +34,8 @@ CANVAS_PRESETS = {
     "reels": (1080, 1920),
     "square": (1080, 1080),
     "landscape": (1920, 1080),
+    "portrait_hd": (720, 1280),
+    "wide_4k": (3840, 2160),
 }
 
 

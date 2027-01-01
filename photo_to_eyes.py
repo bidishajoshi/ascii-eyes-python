@@ -36,6 +36,7 @@ def extract_straight_eyes(
     vignette_strength=1.3,
     contrast=1.9,
     sharpness=0.55,
+    blink_times=(3.25, 6.10),
 ):
     """Levels, crops, denoises, and enhances the eye region from a portrait image."""
     p1 = np.array(left_eye, dtype=np.float64)
@@ -208,7 +209,7 @@ def render_eyes_media(
         for i in range(total_frames):
             t = i / fps
             phase = 2.0 * np.pi * (t / duration)
-            b = blink_curve(t) if enable_blink else 0.0
+            b = blink_curve(t, blink_times=blink_times) if enable_blink else 0.0
             frame = apply_blink(base, b, DEFAULT_EYES_CFG, lid_tex, x_grid, y_grid)
 
             gleam = 1.0 + (1.0 - b) * (0.06 * np.sin(2.0 * phase) + 0.04) * glow_mask
@@ -259,6 +260,7 @@ def main():
     parser.add_argument("--vignette-strength", type=float, default=1.3, help="Edge vignette exponent (0 disables).")
     parser.add_argument("--contrast", type=float, default=1.9, help="CLAHE local contrast clip limit.")
     parser.add_argument("--sharpness", type=float, default=0.55, help="Unsharp mask strength.")
+    parser.add_argument("--blink-times", type=float, nargs="+", default=[3.25, 6.10], help="Blink timestamps (s).")
     args = parser.parse_args()
 
     out_image = os.path.join(args.out_dir, os.path.basename(args.out_image)) if args.out_dir else args.out_image
@@ -276,6 +278,7 @@ def main():
         vignette_strength=args.vignette_strength,
         contrast=args.contrast,
         sharpness=args.sharpness,
+        blink_times=tuple(args.blink_times),
     )
     print(f"Saved {args.out_image} and {args.out_video}")
 

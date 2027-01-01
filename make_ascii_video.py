@@ -10,6 +10,7 @@ import numpy as np
 from ascii_utils import (
     build_bgr_glyph_bank,
     detect_vertical_crop,
+    ease_out_cubic,
     generate_intro_particles,
     load_mono_font,
     load_video_frames,
@@ -53,6 +54,8 @@ def parse_args(argv=None):
     parser.add_argument("--ramp", default="classic", help="ASCII character ramp preset.")
     parser.add_argument("--preset", default="reels", help="Canvas preset (reels, square, landscape).")
     parser.add_argument("--invert", action="store_true", help="Invert brightness mapping.")
+    parser.add_argument("--gamma", type=float, default=1.0, help="Contrast gamma adjustment (>0).")
+    parser.add_argument("--fps", type=float, default=0.0, help="Override output FPS (0 keeps source FPS).")
     return parser.parse_args(argv)
 
 
@@ -67,6 +70,8 @@ def render_video(
     ramp="classic",
     preset="reels",
     invert=False,
+    gamma=1.0,
+    fps_override=0.0,
 ):
     """Renders scatter-to-eyes ASCII animation to an H.264 MP4 with optional audio."""
     ascii_chars = validate_ascii_chars(get_char_ramp(ramp))
@@ -76,8 +81,9 @@ def render_video(
         print("1/3 Analyzing video and loading frames...")
     crop_bounds = detect_vertical_crop(video_path) if auto_crop else (0, 0)
     ascii_frames, rows, src_fps = load_video_frames(
-        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, auto_crop, invert=invert
+        video_path, cols, CELL_W, CELL_H, ascii_chars, crop_bounds, auto_crop, invert=invert, gamma=gamma
     )
+    out_fps = fps_override if fps_override > 0 else src_fps
 
     ascii_w = cols * CELL_W
     ascii_h = rows * CELL_H
@@ -98,21 +104,20 @@ def render_video(
     )
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(TEMP_VIDEO, fourcc, src_fps, (canvas_w, canvas_h))
+    writer = cv2.VideoWriter(TEMP_VIDEO, fourcc, out_fps, (canvas_w, canvas_h))
     if not writer.isOpened():
         print("Error: Could not create temporary video file.")
         sys.exit(1)
 
-    intro_frames = int(intro_duration * src_fps)
+    intro_frames = int(intro_duration * out_fps)
     total_frames = len(ascii_frames)
     if not quiet:
-        print(f"2/3 Rendering frames ({total_frames} frames @ {src_fps:.2f} FPS)...")
+        print(f"2/3 Rendering frames ({total_frames} frames @ {out_fps:.2f} FPS)...")
 
     try:
         for frame_idx, grid in enumerate(ascii_frames):
             if frame_idx < intro_frames:
-                t = frame_idx / max(1, intro_frames)
-                ease = 1.0 - (1.0 - t) ** 3
+                ease = ease_out_cubic(frame_idx / max(1, intro_frames))
                 canvas = render_particles_frame(
                     particles, glyph_bank, canvas_w, canvas_h, CELL_W, CELL_H, ease, bg_color
                 )
@@ -171,6 +176,8 @@ def main():
         ramp=args.ramp,
         preset=args.preset,
         invert=args.invert,
+        gamma=args.gamma,
+        fps_override=args.fps,
     )
 
 
